@@ -11,7 +11,7 @@ sys.path.append(os.path.join(os.getcwd(), 'anonymization/modules/nac'))
 from argparse import ArgumentParser
 
 from anonymizer import Anonymizer
-from data import SCPPathDataset
+from data import SCPPathDataset, output_wav_name
 
 parser = ArgumentParser(description="Perform inference with the anonymizer.")
 parser.add_argument('scp_path', help='A Kaldi-like .scp file that contains the utterances to anonymize.')
@@ -24,7 +24,9 @@ parser.add_argument('--mapping_file', help="Path to a JSON mapping file. If give
                                            "be ignored.", default=None)
 parser.add_argument('--speaker_level', default=False, action='store_true',
                     help='Whether to use speaker-level anon or utterance-level anon. Ignored if mapping_file is given.')
-parser.add_argument('--ds_type', help="Either 'libri' or 'vctk'. Defaults to the former.", default='libri')
+parser.add_argument('--utt2spk', default=None,
+                    help='Kaldi utt2spk file; if given, speakers are read from it instead of parsed from utt ids.')
+parser.add_argument('--ds_type',help="Either 'libri' or 'vctk'. Defaults to the former.", default='libri')
 parser.add_argument('--target_rate', type=int, help="Resample output audio to this sampling rate. If not given, does not resample", default=None)
 args = parser.parse_args()
 
@@ -63,7 +65,8 @@ dataset = SCPPathDataset(
     voice_folder=args.voice_dir,
     speaker_level=args.speaker_level,
     ds_type=args.ds_type,
-    mapping_file=args.mapping_file
+    mapping_file=args.mapping_file,
+    utt2spk_file=args.utt2spk
 )
 
 # --- this was to generate speaker mappings beforehand in multi-gpu settings
@@ -90,10 +93,9 @@ for i, batch in enumerate(dl, 1):
             utt_id, path, basename, proxy_speaker = single_item[0]
             print(f'[{i}/{len_dl}] {device}\t| {utt_id}\t| {proxy_speaker}')
 
-            # we save the output in wav regardless of what the input format was
-            basename_file, _ = os.path.splitext(basename)
-            new_basename = f'{basename_file}.wav'
-            out_path = os.path.join(args.output_folder, new_basename)
+            # we save the output in wav regardless of what the input format was (same name as data.write_kaldi_dir
+            # looks for)
+            out_path = os.path.join(args.output_folder, output_wav_name(basename))
 
             if os.path.exists(out_path):
                 print(f'[{i}/{len_dl}] {device}\t| {utt_id}\t| {proxy_speaker}\t| Already exists. Skipping.')

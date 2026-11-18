@@ -398,10 +398,17 @@ class SelectionBasedAnonymizationPipeline:
         current_spk = None
         n_skip_exist = 0
 
+        # Speakers from the dataset's utt2spk when it has one: health-corpus ids look like
+        # 'torgosentence-F01-00000', where split('-')[0] is the corpus, i.e. one "speaker" per corpus.
+        utt2spk = {}
+        if (dataset_path / "utt2spk").is_file():
+            with open(dataset_path / "utt2spk", "r") as f:
+                utt2spk = dict(ln.split()[:2] for ln in f if len(ln.split()) >= 2)
+
         for utt_id, wav_path in tqdm(data_to_process):
             # Determine speaker ID for caching
             # VPC format is usually spkID-uttID
-            spk_id = utt_id.split('-')[0] if '-' in utt_id else utt_id
+            spk_id = utt2spk.get(utt_id) or (utt_id.split('-')[0] if '-' in utt_id else utt_id)
 
             # When force_compute=False: skip if output already exists
             out_path = out_folder / f"{utt_id}.wav"
@@ -430,6 +437,17 @@ class SelectionBasedAnonymizationPipeline:
 
         if n_skip_exist:
             print(f"Skipped: {n_skip_exist} (already exist)")
+
+        # Make <results_dir>/<ds><suffix>/ a Kaldi data dir like the other pipelines' outputs (copy utt2spk,
+        # text, ... and write wav.scp for the files that exist); without it nothing downstream finds BM1.
+        from utils import copy_data_dir
+        out_dir = out_folder.parent
+        copy_data_dir(dataset_path, out_dir)  # the source wav.scp too; overwritten below
+        done = [(u, out_folder / f"{u}.wav") for u, _ in data_to_process]
+        done = [(u, p) for u, p in done if p.is_file()]
+        with open(out_dir / "wav.scp", "w", encoding="utf-8") as f:
+            f.writelines(f"{u} {p}\n" for u, p in sorted(done))
+        print(f"{out_dir}: wav.scp with {len(done)}/{len(data_to_process)} utterances")
     
     def _select_speakers_enhanced(
         self,

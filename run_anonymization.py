@@ -19,8 +19,9 @@ args.force_compute = _str_to_bool(args.force_compute)
 if 'CUDA_VISIBLE_DEVICES' not in os.environ:  # do not overwrite previously set devices
     os.environ['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'
     os.environ['CUDA_VISIBLE_DEVICES'] = args.gpu_ids
-else: # CUDA_VISIBLE_DEVICES more important than the gpu_ids arg
-    args.gpu_ids = ",".join([ str(i) for i, _ in enumerate(os.environ['CUDA_VISIBLE_DEVICES'].split(","))])
+# CUDA_VISIBLE_DEVICES is more important than the gpu_ids arg. torch renumbers the visible GPUs from 0, so
+# --gpu_ids 2 (CUDA_VISIBLE_DEVICES=2) is cuda:0 in this process; cuda:2 would be an invalid device ordinal.
+args.gpu_ids = ",".join([str(i) for i, _ in enumerate(os.environ['CUDA_VISIBLE_DEVICES'].split(","))])
 
 from pathlib import Path
 import subprocess
@@ -33,6 +34,39 @@ if not hasattr(torchaudio, 'list_audio_backends'):
     def list_audio_backends():
         return ['soundfile', 'sox', 'ffmpeg']
     torchaudio.list_audio_backends = list_audio_backends
+
+# Offline cluster: torch.hub repos are pre-placed in <repo>/.cache/torch/hub (health/apply_offline_bundle.sh).
+# Default TORCH_HOME there when the caller did not set it (health/cache_env.sh does), and load hub repos
+# that exist in that cache from disk (source='local'), so torch.hub never needs to contact github.com.
+_repo_torch_home = Path(__file__).resolve().parent / '.cache' / 'torch'
+if (_repo_torch_home / 'hub').is_dir():  # only on machines that use the in-repo offline cache
+    os.environ.setdefault('TORCH_HOME', str(_repo_torch_home))
+    # The pipeline install.sh scripts run below rm -rf their exp/*_models folder when the script's hash
+    # changed (env.sh trigger_new_install); offline, nothing can be re-downloaded. Same default as
+    # health/cache_env.sh, for runs started without sourcing it.
+    os.environ.setdefault('NEW_INSTALL_TRIGGER', 'no')
+# Without an explicit ref, torch.hub first asks github.com whether the repo has a 'main' branch, even when
+# the cache exists. It only falls back to the cache on a URLError; a dropped connection
+# (http.client.RemoteDisconnected) crashes instead, so these repos must never take the 'github' path.
+_LOCAL_HUB_REPOS = {'snakers4/silero-vad', 'deep-privacy/SA-toolkit'}
+_torch_hub_load = torch.hub.load
+
+
+def _hub_load_prefer_local(repo_or_dir, model, *args, source='github', **kwargs):
+    if source == 'github' and isinstance(repo_or_dir, str):
+        repo, _, ref = repo_or_dir.partition(':')
+        if repo in _LOCAL_HUB_REPOS:
+            base = Path(torch.hub.get_dir()) / repo.replace('/', '_')
+            candidates = [f'{base}_{ref}'] if ref else [f'{base}_main', f'{base}_master']
+            for local_dir in candidates:
+                if Path(local_dir, 'hubconf.py').is_file():
+                    return _torch_hub_load(local_dir, model, *args, source='local', **kwargs)
+            print(f'WARNING: no cached copy of {repo_or_dir} in {torch.hub.get_dir()}; '
+                  f'torch.hub will try to download it from GitHub')
+    return _torch_hub_load(repo_or_dir, model, *args, source=source, **kwargs)
+
+
+torch.hub.load = _hub_load_prefer_local
 
 from utils import parse_yaml, get_datasets, check_dependencies, setup_logger
 
@@ -117,6 +151,10 @@ if __name__ == '__main__':
         shell_run('anonymization/pipelines/ssl/install.sh')
         check_dependencies('anonymization/pipelines/ssl/requirements.txt')
         from anonymization.pipelines.ssl.ssl_pipeline import SSLPipeline as pipeline
+    elif config['pipeline'] == "knnvc":
+        # kNN-VC and the resynthesis-only control (health study; code and models from
+        # health/knnvc/apply_knnvc_bundle.sh, no installer)
+        from anonymization.pipelines.knnvc import KnnVCPipeline as pipeline
     elif config['pipeline'] == "template":
         from anonymization.pipelines.template import TemplatePipeline as pipeline
     else:

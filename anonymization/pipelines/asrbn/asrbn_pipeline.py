@@ -38,9 +38,12 @@ class ASRBNPipeline(Pipeline):
         for i, (dataset_name, dataset_path) in enumerate(datasets.items()):
             anon_level = get_anon_level_from_config(self.modules_config, dataset_name)
             print(f'{i + 1}/{len(datasets)}: ASR-BN processing of "{dataset_name}" at anon_level "{anon_level}"...')
+            # run on the device chosen by run_anonymization.py (cuda:N from --gpu_ids, or cpu when no GPU is
+            # visible) instead of the config's hard-coded device: "cuda", which crashes CPU-only runs
+            settings = {**self.modules_config, 'device': str(self.gpu_devices[0])}
             process_data(dataset_path=dataset_path,
                          anon_level=anon_level,
                          results_dir=self.config['results_dir'],
-                         settings=self.modules_config,
+                         settings=settings,
                          force_compute=self.force_compute,
                          )

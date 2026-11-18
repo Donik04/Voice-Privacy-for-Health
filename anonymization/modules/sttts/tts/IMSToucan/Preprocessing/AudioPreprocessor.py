@@ -79,9 +79,19 @@ class AudioPreprocessor:
         signal with different magnitudes into
         the same magnitude by analysing loudness
         """
-        loudness = self.meter.integrated_loudness(audio)
+        try:
+            loudness = self.meter.integrated_loudness(audio)
+        except ValueError:
+            # if the audio is too short, a value error will arise (same guard as sttts_multi's copy)
+            return audio
+        # an all-zero / near-silent file has loudness -inf: the gain becomes inf and the wave NaN, which
+        # crashed B3 on TORGO's silent recordings (librosa: "Audio buffer is not finite everywhere")
+        if not numpy.isfinite(loudness):
+            return audio
         loud_normed = pyln.normalize.loudness(audio, loudness, -30.0)
         peak = numpy.amax(numpy.abs(loud_normed))
+        if not numpy.isfinite(peak) or peak == 0:
+            return audio
         peak_normed = numpy.divide(loud_normed, peak)
         return peak_normed
 

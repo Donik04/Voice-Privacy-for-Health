@@ -107,10 +107,13 @@ def read_matrix(filename):
 
 def save_kaldi_format(data, filename):
     if isinstance(data, list):
-        if len(data) == 2:
-            data = dict(zip(data[0], data[1]))
-        elif isinstance(data[0], tuple) and len(data[0]) == 2:
+        # A list of (key, value) pairs must be recognised BEFORE the [keys, values] form: a dataset with
+        # exactly 2 utterances, e.g. [(utt1, txt1), (utt2, txt2)], also has len(data) == 2 and used to be
+        # written as {utt1: utt2, txt1: txt2}, corrupting text/utt2spk/languages files.
+        if data and all(isinstance(x, tuple) and len(x) == 2 for x in data):
             data = dict(data)
+        elif len(data) == 2:
+            data = dict(zip(data[0], data[1]))
     with open(filename, 'w', encoding='utf-8') as f:
         for key, value in sorted(data.items(), key=lambda x: x[0]):
             if isinstance(value, list):

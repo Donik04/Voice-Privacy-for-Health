@@ -108,6 +108,15 @@ def normalize_wave(wave, sr, device):
         norm_wave = np.divide(loud_normed, peak)
     except ZeroDivisionError:
         norm_wave = wave
+    if not np.all(np.isfinite(norm_wave)):
+        # silent / fully gated audio (TORGO has such files): loudness -inf -> gain inf -> NaN wave and a NaN
+        # speaker embedding. Fall back like evaluation/privacy/asv/utils.py: peak norm, or for all-zero audio
+        # a tiny noise floor (seeded, so reruns give the same embedding).
+        peak_abs = np.amax(np.abs(wave))
+        if peak_abs > 0:
+            norm_wave = wave / peak_abs
+        else:
+            norm_wave = (np.random.default_rng(0).standard_normal(wave.shape) * 1e-6).astype(wave.dtype)
 
     wave = torch.Tensor(norm_wave).to(device)
 

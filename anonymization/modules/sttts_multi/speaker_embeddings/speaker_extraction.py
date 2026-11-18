@@ -1,9 +1,7 @@
-import shutil
 
 from tqdm import tqdm
 from pathlib import Path
 import torch
-import torchaudio
 from tqdm.contrib.concurrent import process_map
 import time
 from torch.multiprocessing import set_start_method
@@ -12,10 +10,23 @@ from itertools import repeat
 from .speechbrain_vectors import SpeechBrainVectors
 from .utils import normalize_wave
 from .speaker_embeddings import SpeakerEmbeddings
-from utils import read_kaldi_format, remove_contents_in_dir, setup_logger
+from utils import read_kaldi_format, remove_dir, setup_logger, load_wav_from_scp
 
 set_start_method('spawn', force=True)
 logger = setup_logger(__name__)
+
+
+def _load_audio(scp_entry):
+    """Load a wav.scp entry as a (1, samples) float32 tensor without needing FFmpeg.
+
+    torchaudio.load_with_torchcodec needs FFmpeg 4-7 shared libs (libavutil.so.5x) at runtime;
+    when they are missing it raises RuntimeError (not AttributeError), which crashed BM2/BM3.
+    utils.load_wav_from_scp reads with soundfile and also handles piped scp entries.
+    """
+    signal, fs = load_wav_from_scp(scp_entry)
+    if signal.shape[0] != 1:  # multi-channel: load_wav_from_scp returns (samples, channels); downmix
+        signal = signal.mean(dim=1, keepdim=True).T
+    return signal, fs
 
 
 def extraction_job(params):
@@ -32,13 +43,11 @@ def extraction_job(params):
     genders = []
     i = 0
     for utt, info in tqdm(utt_info.items(), desc=f'Job {job_id or 0}', leave=True):
+        signal, fs = _load_audio(info['path'])
+        # only for extractors that read the file themselves (the WavLM branch of SpeechBrainVectors)
         wav_path = info['path']
         if isinstance(wav_path, list):
             wav_path = wav_path[1]
-        try:
-            signal, fs = torchaudio.load_with_torchcodec(wav_path)
-        except AttributeError:
-            signal, fs = torchaudio.load(wav_path)
         # if len(signal.shape) == 2:
         #     signal = signal.squeeze(0)
         norm_wave = normalize_wave(signal, fs, device=device)
@@ -257,5 +266,4 @@ class SpeakerExtraction:
 
     def _remove_temp_files(self, out_dir):
         for temp_dir in out_dir.glob('temp*'):
-            remove_contents_in_dir(temp_dir)
-            shutil.rmtree(temp_dir)
+            remove_dir(temp_dir)

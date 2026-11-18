@@ -2,6 +2,9 @@ from pathlib import Path
 import shutil
 import os
 import glob
+import errno
+import logging
+import time
 from multiprocessing import Manager
 import re
 
@@ -20,13 +23,52 @@ def copy_data_dir(dataset_path, output_path):
             shutil.copy(p, output_path)
 
 
-def remove_contents_in_dir(dir_name:Path):
-    # solution from https://stackoverflow.com/a/56151260
-    for path in dir_name.glob("**/*"):
-        if path.is_file():
-            path.unlink()
-        elif path.is_dir():
+def _rmtree_with_retry(path: Path, attempts: int = 5):
+    # On NFS-like cluster filesystems rmtree can fail with ENOTEMPTY/EBUSY right after files were written or
+    # deleted (directory listings lag, or a just-closed file leaves a .nfsXXXX entry for a moment).
+    for attempt in range(attempts):
+        try:
             shutil.rmtree(path)
+            return
+        except FileNotFoundError:
+            return
+        except OSError as e:
+            if e.errno not in (errno.ENOTEMPTY, errno.EBUSY) or attempt == attempts - 1:
+                raise
+            time.sleep(0.5 * (attempt + 1))
+
+
+def _remove_or_move_aside(path: Path):
+    try:
+        _rmtree_with_retry(path)
+    except OSError as e:
+        # Still busy (a file inside is held open): move it out of the way instead of failing the run.
+        # The '.stale-' name keeps it out of globs such as 'temp*'; remove_contents_in_dir on the parent
+        # deletes it later.
+        stale = path.with_name(f'.stale-{path.name}-{int(time.time())}')
+        path.rename(stale)
+        logging.getLogger(__name__).warning(
+            f'Could not delete {path} ({e}); moved it to {stale}. Remaining entries: '
+            f'{[p.name for p in stale.iterdir()]}')
+
+
+def remove_dir(dir_name: Path):
+    """Delete dir_name and everything in it, tolerating slow NFS-like filesystems. If part of it stays busy,
+    dir_name as a whole is moved aside to a hidden '.stale-*' sibling, so the caller never sees it again."""
+    _remove_or_move_aside(Path(dir_name))
+
+
+def remove_contents_in_dir(dir_name:Path):
+    # Take a snapshot of the top level and delete entry by entry. The previous version deleted while lazily
+    # walking dir_name.glob("**/*"), i.e. it modified the tree it was iterating over.
+    for path in list(dir_name.iterdir()):
+        if path.is_dir() and not path.is_symlink():
+            if path.name.startswith('.stale-'):  # left by an earlier failed removal; best effort only
+                shutil.rmtree(path, ignore_errors=True)
+            else:
+                _remove_or_move_aside(path)
+        else:
+            path.unlink(missing_ok=True)
 
 
 
