@@ -19,6 +19,7 @@ export OMP_NUM_THREADS=$n MKL_NUM_THREADS=$n OPENBLAS_NUM_THREADS=$n NUMEXPR_NUM
 
 cfg=${1:?config path required}
 echo "host=$(hostname)  config=$cfg  start=$(date)"
+echo "code=$(git log -1 --format='%h %s' 2>/dev/null || echo 'not a git checkout')"   # which commit made these outputs
 nvidia-smi --query-gpu=name,memory.total --format=csv 2>/dev/null || echo "(no GPU)"
 # FORCE_COMPUTE=true (exported by the submitting shell) deletes this system's existing outputs and
 # regenerates them, e.g. to replace B4 outputs made with another voice mapping.
