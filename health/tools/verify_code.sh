@@ -18,6 +18,8 @@ echo "  GitHub: $(git log -1 --format='%h %cd %s' --date=format:'%F %R' "$target
 if [ "$head" = "$want" ]; then ok "HEAD is $target"
 elif git merge-base --is-ancestor HEAD "$target" 2>/dev/null; then
   fail "behind $target by $(git rev-list --count HEAD.."$target") commit(s): bash health/tools/cluster_pull.sh"
+elif git merge-base --is-ancestor "$target" HEAD 2>/dev/null; then
+  fail "ahead of $target by $(git rev-list --count "$target"..HEAD) commit(s) that are not on GitHub (git push)"
 else fail "HEAD $head is not $target ($want)"; fi
 
 echo "== 2. files"
