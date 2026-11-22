@@ -6,7 +6,9 @@
 #SBATCH --time=2-00:00:00
 #SBATCH --output=health/logs/%x-%j.out
 # Several anonymization configs in ONE Slurm job, one config per GPU at a time.
-# For accounts that allow few running jobs but several GPUs per job (DKUCC 'courses': 1 job, 4 GPUs).
+# DKUCC teaching-gpu allows 1 job and 1 GPU per user: request --gres=gpu:1 --cpus-per-task=8 --mem=48G there,
+# and the configs then run one after another inside this one job.
+# FORCE_COMPUTE=true (exported by the submitting shell) deletes and regenerates existing outputs.
 # From the repo root:
 #     sbatch -A courses -p teaching-gpu health/anon_multi.sbatch configs/health/BM1__*.yaml configs/health/B5__*.yaml
 #     sbatch -A courses -p teaching-gpu --gres=gpu:2 --cpus-per-task=16 --mem=96G health/anon_multi.sbatch ...
@@ -25,6 +27,7 @@ n=${#gpus[@]}
 per=$(( ${SLURM_CPUS_PER_TASK:-8} / n )); [ $per -ge 1 ] || per=1
 export OMP_NUM_THREADS=$per MKL_NUM_THREADS=$per OPENBLAS_NUM_THREADS=$per NUMEXPR_NUM_THREADS=$per
 echo "host=$(hostname)  gpus=${gpus[*]}  cpus/config=$per  start=$(date)"
+echo "code=$(git log -1 --format='%h %s' 2>/dev/null || echo 'not a git checkout')  force_compute=${FORCE_COMPUTE:-false}"
 nvidia-smi --query-gpu=index,name,memory.total --format=csv
 
 todo=()

@@ -4,7 +4,7 @@
 The anonymized outputs (data/<dataset>_<system>/) are keyed by the utterance ids of data/<dataset>/, so the
 data dirs must never be rebuilt with different ids. Everything Milestone 1 found wrong with the analysis sets
 is therefore fixed here as columns of data/<dataset>/labels.csv plus utterance lists in
-data/<dataset>/subsets/, which the evaluators select with --subset. wav.scp, utt2spk, spk2gender and the
+data/<dataset>/subsets/, which the evaluators select with --utt_list FILE --tag NAME. wav.scp, utt2spk, spk2gender and the
 audio are not touched; the utterance set and order of labels.csv must stay identical (checked).
 
 Columns written (existing ones of the same name are replaced):
