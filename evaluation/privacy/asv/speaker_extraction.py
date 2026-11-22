@@ -17,6 +17,9 @@ from utils import read_kaldi_format, remove_dir, setup_logger
 set_start_method('spawn', force=True)
 logger = setup_logger(__name__)
 
+# Files shorter than this many seconds that make the extractor fail are skipped instead of fatal.
+MIN_EMBED_SECONDS = 0.5
+
 
 def extraction_job(params):
     utt_info, speaker_extractors, sleep, device, vec_type, out_dir, save_intermediate, job_id = params
@@ -47,6 +50,12 @@ def extraction_job(params):
                 spk_embs = [extractor.extract_vector(audio=norm_wave, sr=fs,wav_path=wav_path) for extractor in speaker_extractors]
         except RuntimeError as e:
             logger.warning(f'Runtime error: {utt}, {signal.shape}, {norm_wave.shape}')
+            # A few ms of audio (e.g. a TTS output of an empty transcript) is too short for the ECAPA
+            # convolutions. Such a file has no usable embedding: leave it out (its trials are dropped and
+            # counted by the caller) instead of stopping the whole extraction. Longer files still raise.
+            if signal.shape[-1] < MIN_EMBED_SECONDS * fs:
+                logger.warning(f'Skipping {utt}: {signal.shape[-1] / fs:.3f} s is too short for an embedding')
+                continue
             raise e
             
         if len(spk_embs) == 1:

@@ -30,6 +30,21 @@ def _voice_for_speaker(speaker, voices, seed):
     return voices[int(digest, 16) % len(voices)]
 
 
+def _person_of(spk_ids):
+    """Speaker id -> the person it names, for hashing voices.
+
+    health/prepare_corpus.py prefixes every speaker with its dataset ('saarbphrase-1', 'saarbvowel-1'), so
+    hashing the full id would give the same person a different Bark voice in each task of a corpus, and
+    the cross-task ASV attack (eval_asv.py enrolls saarb_phrase speakers from saarb_vowel, matched by the
+    id without that prefix) would no longer test a speaker-level mapping. When every speaker of the dataset
+    carries the same '<prefix>-', the prefix is dropped; other ids (VPC data) are used unchanged.
+    """
+    prefixes = {s.split('-', 1)[0] if '-' in s else None for s in spk_ids}
+    if len(prefixes) == 1 and None not in prefixes:
+        return lambda s: s.split('-', 1)[1]
+    return lambda s: s
+
+
 def nac_ds_type(dataset_name):
     """ds_type used to parse speakers from utterance ids; only matters for official VPC mappings."""
     return 'iemocap' if 'iemocap' in dataset_name.lower() else 'libri'
@@ -55,7 +70,9 @@ def resolve_speaker_mapping(dataset_name, dataset_path, voice_dir, mapping_dir=N
         level 'utt' (default): key = utterance id, a new voice for every utterance, like upstream B4 on the
                    VPC data (random voice per utterance) and like every other system in the health study.
                    The returned "utt2spk" file maps each utterance to itself.
-        level 'spk': key = speaker id from the dataset's utt2spk, one voice per speaker.
+        level 'spk': key = speaker id from the dataset's utt2spk, one voice per speaker; the voice is hashed
+                   from the id without its dataset prefix (_person_of), so a person gets the same voice in
+                   every task of a corpus.
       The files are rewritten on every call (cheap). Existing output wavs are NOT redone (inference skips
       them), so the pipelines check them against the mapping first: see prepare_output_dir.
     """
@@ -74,11 +91,13 @@ def resolve_speaker_mapping(dataset_name, dataset_path, voice_dir, mapping_dir=N
     if level == 'spk':
         utt2key_file = os.path.join(dataset_path, 'utt2spk')
         keys = sorted(set(utt2spk.values()))
+        person = _person_of(keys)
     else:
         utt2key_file = os.path.join(GENERATED_MAPPING_DIR, f'utt2utt_{dataset_name}')
         keys = sorted(utt2spk)
         _write_atomic(utt2key_file, lambda f: f.writelines(f'{u} {u}\n' for u in keys))
-    mapping = {k: _voice_for_speaker(k, voices, seed) for k in keys}
+        person = lambda k: k  # noqa: E731
+    mapping = {k: _voice_for_speaker(person(k), voices, seed) for k in keys}
     generated = os.path.join(GENERATED_MAPPING_DIR, f'speaker_mapping_{dataset_name}_{level}_seed{seed}.json')
     _write_atomic(generated, lambda f: json.dump(mapping, f, indent=1, sort_keys=True))
     return generated, utt2key_file

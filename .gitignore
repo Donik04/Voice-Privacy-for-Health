@@ -231,3 +231,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+# health study: generated or cluster-local files (no recordings, labels or results in git)
+health/logs/
+health/diagnostics/
+health/.push_backup/
+health/manifests/*.csv
+health/manifests/*.txt
+health/eval/CODE_MD5
+configs/health/
+results/
+report.html
+summary.csv
+summary.md

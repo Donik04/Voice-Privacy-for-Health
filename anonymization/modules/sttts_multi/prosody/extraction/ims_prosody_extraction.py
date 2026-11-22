@@ -133,4 +133,14 @@ class ImsProsodyExtractor:
                             durations=duration.unsqueeze(0),
                             durations_lengths=torch.LongTensor([len(duration)]))[0].squeeze(0).cpu()
 
+        # Both calculators divide by the mean of the non-zero tokens. With no voiced frame at all (aphonic /
+        # whispered pathological voice, a silent file) that mean is NaN, every token becomes NaN and ToucanTTS
+        # synthesizes from a NaN pitch/energy curve. Fall back to a flat contour at the utterance mean (1.0).
+        if not torch.isfinite(pitch).all():
+            logger.warning(f'no voiced frames in {ref_audio_path}: flat pitch contour used')
+            pitch = torch.nan_to_num(pitch, nan=1.0, posinf=1.0, neginf=1.0)
+        if not torch.isfinite(energy).all():
+            logger.warning(f'no energy in {ref_audio_path}: flat energy contour used')
+            energy = torch.nan_to_num(energy, nan=1.0, posinf=1.0, neginf=1.0)
+
         return duration, pitch, energy, start_silence, end_silence
