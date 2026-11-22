@@ -59,7 +59,7 @@ for cfg in "${todo[@]}"; do
   if [ -e "health/logs/done/$name" ]; then echo "$(date +%T)  skip  $name (finished elsewhere)"; continue; fi
   echo "$(date +%T)  start $name  (GPU ${gpus[$s]})"
   ( CUDA_VISIBLE_DEVICES=${gpus[$s]} python run_anonymization.py --config "$cfg" \
-      && touch "health/logs/done/$name" ) > "health/logs/$name-$SLURM_JOB_ID.out" 2>&1 &
+      --force_compute "${FORCE_COMPUTE:-false}" && touch "health/logs/done/$name" ) > "health/logs/$name-$SLURM_JOB_ID.out" 2>&1 &
   pid[$s]=$!; slotname[$s]=$name
   sleep 30   # stagger start-ups (each run first calls its pipeline's install.sh)
 done
