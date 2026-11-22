@@ -149,7 +149,7 @@ fi
 
 
 mark=.done-espeak
-if [ ! -f $mark ]; then
+if [ ! -f $mark ] || [ ! -f $venv_dir/lib/libespeak-ng.so ]; then
   echo " == Installing G2P espeak-ng =="
   wget https://github.com/espeak-ng/espeak-ng/archive/$ESPAK_VERSION/espeak-ng-$ESPAK_VERSION.tar.gz
   \rm espeak-ng-$ESPAK_VERSION -rf || true

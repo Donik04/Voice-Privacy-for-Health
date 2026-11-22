@@ -51,7 +51,7 @@ compute_and_write_hash() {
 EOF
 source ./env.sh
 
-compute_and_write_hash "requirements.txt"  # SHA256: 4dc6ee015d95dac5e2ae9c7fca5de47a402bdef46dc226516e2b75764b4f4443
+compute_and_write_hash "requirements.txt"  # SHA256: ca47bda237d3a185c70d6801d4fa6cc639703e7e18be004090b00c8da73723d6
 trigger_new_install ".micromamba/micromamba .done-*"
 
 mark=.done-venv

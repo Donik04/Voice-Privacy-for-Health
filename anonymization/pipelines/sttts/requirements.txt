@@ -4,7 +4,7 @@ tensorboard>=2.15.1
 soundfile
 ffmpeg
 tqdm
-pyarrow>=15.0.0
+pyarrow>=15.0.0,<18
 pandas
 speechbrain==1.0.3
 pyloudnorm>=0.1.1
