@@ -8,6 +8,9 @@
 #     git show vph/main:health/tools/cluster_pull.sh > /tmp/cluster_pull.sh && bash /tmp/cluster_pull.sh
 #   Every later update:
 #     bash health/tools/cluster_pull.sh
+#   Without a GitHub login on the cluster: push from the LAPTOP over SSH instead (repo root, Git Bash)
+#     git push dkucc:STATS-402/Voice-Privacy-Challenge-2026 HEAD:refs/remotes/vph/main
+#   then on the cluster:  NO_FETCH=1 bash health/tools/cluster_pull.sh   (first time: git show ... as above)
 #
 # What it does:
 #  * Installers (install.sh, 00_install.sh, requirements.txt) keep the cluster's exact bytes, whatever the repo
@@ -30,7 +33,13 @@ if [ -z "${ALLOW_RUNNING:-}" ] && command -v squeue >/dev/null &&
 fi
 
 git remote get-url "$REMOTE" >/dev/null 2>&1 || git remote add "$REMOTE" "$URL"
-git fetch "$REMOTE"
+if [ -n "${NO_FETCH:-}" ]; then
+  # the laptop pushed the code straight into this repo over SSH (no GitHub login or proxy needed here):
+  #   laptop:  git push dkucc:STATS-402/Voice-Privacy-Challenge-2026 HEAD:refs/remotes/vph/main
+  echo "NO_FETCH: using $REMOTE/$BRANCH as pushed from the laptop: $(git log -1 --format='%h %cd %s' --date=format:'%F %R' "$REMOTE/$BRANCH")"
+else
+  git fetch "$REMOTE"
+fi
 target="$REMOTE/$BRANCH"
 before=$(git rev-parse --short HEAD)
 bk=~/git_sync_backups/$(date +%Y%m%d-%H%M%S)
