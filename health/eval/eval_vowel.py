@@ -37,7 +37,7 @@ import numpy as np
 import pandas as pd
 
 from common import (EXP, ORIG, add_common_args, discover_systems, draws_ci, enter_repo, load_labels, log, original,
-                    ratio_draws, restrict_utts, result_name, speaker_draws, write_csv)
+                    ratio_draws, restrict_utts, result_name, speaker_draws, unit_of, write_csv)
 
 FEATURES = ["formants", "formants_norm", "wavlm"]
 VOWEL_TASKS = {"vowel", "vowels", "sustained"}
@@ -117,7 +117,10 @@ def acc_draws(correct, spk, pos, W):
 
 def summarize(pred, labels, n_boot):
     from sklearn.metrics import f1_score
-    spks, W = speaker_draws({labels[u]["speaker"]: labels[u]["label"] for u in pred.utt.unique()}, n_boot)
+    # bootstrap per scoring unit (as the other evaluators): a person recorded under both labels would
+    # otherwise sit in one label stratum while half of their items are in the other label's group
+    pred = pred.assign(speaker=[unit_of(labels, u) for u in pred.utt])
+    spks, W = speaker_draws({unit_of(labels, u): labels[u]["label"] for u in pred.utt.unique()}, n_boot)
     pos = {s: i for i, s in enumerate(spks)}
     # per utterance: fraction of seeds that got it right
     per_utt = (pred.assign(correct=(pred.pred == pred.vowel).astype(float))

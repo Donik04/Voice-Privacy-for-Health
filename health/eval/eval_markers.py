@@ -48,7 +48,7 @@ import pandas as pd
 
 from common import (EXP, ORIG, add_common_args, discover_systems, draws_ci, enter_repo, load_audio, load_labels,
                     log, original, restrict_utts, result_name, save_fingerprints, speaker_draws, stale_cached,
-                    write_csv)
+                    unit_of, write_csv)
 
 PRAAT = ["f0_mean_hz", "f0_sd_st", "f0_range_st", "voiced_frac", "jitter_local_pct", "jitter_rap_pct",
          "shimmer_local_pct", "shimmer_local_db", "hnr_db", "cpps_db", "f1_hz", "f2_hz", "f3_hz",
@@ -379,13 +379,13 @@ def compare(ds, tables, labels, n_boot=2000, min_effect=0.5, seed=0):
     from scipy.stats import pearsonr, spearmanr
     warnings.filterwarnings("ignore", message=".*constant.*")
     o = tables[ORIG]
-    spk_lab = {labels[u]["speaker"]: labels[u]["label"] for u in o.index}
+    spk_lab = {unit_of(labels, u): labels[u]["label"] for u in o.index}  # unit: one label each
     spks, slab, W = labelled_draws(spk_lab, max(n_boot, 1), seed)
     spos = {s: i for i, s in enumerate(spks)}
     rows, ret_draws = [], {}
     for name, t in tables.items():
         common = o.index.intersection(t.index)
-        spk = np.array([labels[u]["speaker"] for u in common])
+        spk = np.array([unit_of(labels, u) for u in common])
         lab = np.array([labels[u]["label"] if labels[u]["label"] is not None else np.nan for u in common],
                        dtype=float)
         si = np.array([spos.get(s, -1) for s in spk], dtype=int)

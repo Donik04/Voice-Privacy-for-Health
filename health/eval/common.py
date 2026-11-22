@@ -90,6 +90,16 @@ def load_labels(dataset):
     return rows
 
 
+def unit_of(labels, utt):
+    """Scoring unit of an utterance: labels.csv `unit` (health/annotate_labels.py) or else the speaker.
+    A speaker recorded under both labels (12 Saarbruecken speakers) is two units, <speaker>_L0 / _L1, so a
+    speaker-level score never averages a healthy and a pathological session. Cross-validation folds still
+    group by `speaker` (one person never in train and test). The label-stratified speaker bootstrap
+    resamples units (a cluster needs one label), so a split person counts as two independent units there."""
+    r = labels[utt]
+    return r.get("unit") or r["speaker"]
+
+
 def spk2gender(dataset):
     p = DATA / dataset / "spk2gender"
     return read_kaldi(p) if p.exists() else {}

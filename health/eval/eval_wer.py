@@ -37,7 +37,7 @@ import pandas as pd
 
 from common import (EXP, ORIG, REPO, add_common_args, discover_systems, draws_ci, enter_repo, load_labels, log,
                     original, ratio_draws, read_kaldi, restrict_utts, result_name, save_fingerprints,
-                    speaker_draws, stale_cached, write_csv)
+                    speaker_draws, stale_cached, unit_of, write_csv)
 
 SKIP_TASKS = {"vowel", "sustained", "vowels"}
 LOCAL_WHISPER = REPO / "exp/sttts_multi_models/whisper-large-v3/models--openai--whisper-large-v3/snapshots"
@@ -257,7 +257,9 @@ def rescore(ds, utts, labels, args):
         log(f"{ds}: no {out / 'per_utt.csv'} to rescore")
         return
     df = add_match_columns(pd.read_csv(out / "per_utt.csv", keep_default_na=False, na_values=[""]))
-    spks, W = speaker_draws({labels[u]["speaker"]: labels[u]["label"] for u in utts}, args.n_boot)
+    # per_utt.csv written before scoring units existed has the person in `speaker`: rescore per unit
+    df["speaker"] = [unit_of(labels, u) if u in labels else s for u, s in zip(df.utt, df.speaker)]
+    spks, W = speaker_draws({unit_of(labels, u): labels[u]["label"] for u in utts}, args.n_boot)
     summ = pd.DataFrame(summary_rows(rn, df, {s: i for i, s in enumerate(spks)}, W))
     write_csv(summ, out / "summary.csv")
 
@@ -336,7 +338,8 @@ def main():
                 present = u in hyp
                 htok = rec.tokens(hyp.get(u, ""))  # a missing output counts as all deletions
                 we, nw, ce, nc = score(rtok, htok)
-                rows.append(dict(system=name, utt=u, speaker=labels[u]["speaker"], label=labels[u]["label"],
+                rows.append(dict(system=name, utt=u, speaker=unit_of(labels, u), person=labels[u]["speaker"],
+                                 label=labels[u]["label"],
                                  task=labels[u].get("task", ""), lang=labels[u]["lang"], ref_type=rtype,
                                  present=present, hyp_loop=is_loop(htok, dur_of(u)), word_err=we, n_words=nw, char_err=ce, n_chars=nc,
                                  exact=htok == rtok, ref_hit=len(rtok) == 1 and rtok[0] in htok,
@@ -344,7 +347,7 @@ def main():
         df = pd.DataFrame(rows)
         out = EXP / "wer" / result_name(ds, args)
         write_csv(df, out / "per_utt.csv")
-        spks, W = speaker_draws({labels[u]["speaker"]: labels[u]["label"] for u in utts}, args.n_boot)
+        spks, W = speaker_draws({unit_of(labels, u): labels[u]["label"] for u in utts}, args.n_boot)
         pos = {s: i for i, s in enumerate(spks)}
         summ = pd.DataFrame(summary_rows(result_name(ds, args), df, pos, W))
         write_csv(summ, out / "summary.csv")

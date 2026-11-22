@@ -19,7 +19,13 @@
 #                  corpora of short items where asv_sanity.py says the mean enrollment is too weak
 #   UTT_LIST       restrict every evaluator to the utterance ids in these files (space-separated), e.g. the
 #                  age-matched list milestone1/EDA-code/outputs/clean/saarb_phrase_matched_utts.txt;
-#                  results go to <evaluator>/<dataset>@$UTT_TAG/ (UTT_TAG default: subset), full-set results stay
+#                  results go to <evaluator>/<dataset>@$UTT_TAG/ (UTT_TAG default: subset), full-set results stay.
+#                  The analysis subsets written by health/annotate_labels.py (run it once first):
+#                    UTT_LIST="data/saarb_phrase/subsets/matched.txt data/torgo_sentence/subsets/shared.txt" \
+#                    UTT_TAG=main bash health/eval/run_eval.sh saarb_phrase torgo_sentence
+#                  (a dataset none of whose ids is in the lists is skipped)
+# Speaker-level scores (diagnosis AUC, marker effects, per-speaker WER) are computed per labels.csv `unit`
+# when annotate_labels.py has added it: a speaker recorded under both labels counts as two units.
 # Cross-task ASV enrollment is used automatically where speakers have one recording per task:
 #   androids_reading enrolled from androids_interview, saarb_phrase from saarb_vowel,
 #   ipvs_phrases and ipvs_words from ipvs_reading, neurovoz_monologue from neurovoz_sentences.

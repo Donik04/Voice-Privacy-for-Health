@@ -54,7 +54,7 @@ import numpy as np
 import pandas as pd
 
 from common import (EXP, ORIG, add_common_args, bootstrap_ci, discover_systems, draws_ci, enter_repo, load_labels,
-                    log, original, restrict_utts, result_name, speaker_draws, write_csv)
+                    log, original, restrict_utts, result_name, speaker_draws, unit_of, write_csv)
 
 BASE_FEATURES = ["egemaps", "wavlm", "trivial", "trivial_channel", "trivial_timing", "text"]
 FEATURES = ["egemaps", "wavlm", "trivial", "trivial_channel", "trivial_timing", "egemaps+trivial_channel", "text"]
@@ -359,7 +359,8 @@ def run_dataset(ds, args):
                     if model is None or te.sum() == 0:
                         return
                     preds.append(pd.DataFrame({"feature": feat, "system": name, "condition": cond, "seed": seed,
-                                               "fold": k, "utt": u[te], "speaker": spk[te], "label": y[te],
+                                               "fold": k, "utt": u[te], "speaker": spk[te],
+                                               "unit": [unit_of(labels, x) for x in u[te]], "label": y[te],
                                                "score": model.decision_function(X[te])}))
 
                 def train(parts):
@@ -404,11 +405,18 @@ def run_dataset(ds, args):
     pred = pd.concat(preds, ignore_index=True)
     out = EXP / "diagnosis" / rn
     write_csv(pred, out / "predictions.csv")
-    per_seed, summ = summarize(pred, args.n_boot, args.hlr_min)
+    # Speaker-level metrics are computed per scoring unit: summarize() / contrasts() / metrics() group by the
+    # `speaker` column, which is set to the unit here (identical to the speaker unless a speaker carries both
+    # labels). The folds above were drawn per person, so the two units of one person share a fold.
+    scored = pred.assign(speaker=pred.unit)
+    n_split = pred.groupby("speaker").unit.nunique().gt(1).sum()
+    if n_split:
+        log(f"{ds}: {n_split} speakers with both labels scored as two units each")
+    per_seed, summ = summarize(scored, args.n_boot, args.hlr_min)
     per_seed.insert(0, "dataset", rn); summ.insert(0, "dataset", rn)
     write_csv(per_seed, out / "metrics_per_seed.csv")
     write_csv(summ, out / "summary.csv")
-    con = contrasts(pred, args.n_boot)
+    con = contrasts(scored, args.n_boot)
     if len(con):
         con.insert(0, "dataset", rn)
         write_csv(con, out / "contrasts.csv")
