@@ -27,7 +27,12 @@ SECTIONS = [
     ("checks", "problems.csv", "5 · Flagged utterances", "The individual utterances behind a WARN / FAIL."),
     ("asv", "results.csv", "1 · Speaker verification (privacy)",
      "EER % of an ECAPA attacker. OO = original vs original (baseline), OA = anonymized trials vs original "
-     "enrollment (ignorant attacker), AA = both anonymized (lazy-informed). Higher = more private; 50 = chance."),
+     "enrollment (ignorant attacker), AA = both anonymized (lazy-informed), SI = both anonymized, semi-informed "
+     "(back-end adapted on anonymized speech of other speakers; scored only on speaker-disjoint within-fold "
+     "trials, so its n_target / n_nontarget are smaller; the orig row's SI is the same back-end on original "
+     "speech). EER_cos_same_trials = plain cosine on the SI trials (SI minus it = what the adaptation adds). "
+     "EER_ci_lo/hi = 95 % speaker-bootstrap CI. trials_dropped = trials of the design with a missing "
+     "embedding. Higher = more private; 50 = chance."),
     ("diagnosis", "summary.csv", "2 · Diagnosis classifier (health utility / leakage)",
      "Speaker-level AUC of a patient-vs-control classifier. auc_spk_mean close to the orig row = health "
      "information kept. delta_auc_spk = AUC_anon - AUC_orig (matched). hlr = (AUC_anon-.5)/(AUC_orig-.5): "
@@ -62,6 +67,8 @@ SUMMARY_HELP = {
     "eer_OO": "EER % original vs original (orig row only)",
     "eer_OA": "EER % anonymized vs original enrollment ↑ more private",
     "eer_AA": "EER % anonymized vs anonymized enrollment ↑ more private",
+    "eer_SI": "EER % semi-informed attacker (back-end adapted to the anonymizer, within-fold trials; orig row: "
+              "same back-end on original speech) ↑ more private",
     "marker_ccc_median": "median agreement of clinical markers with the original ↑ (1 = identical)",
     "eer_OO_concat": "EER % original vs original, enrollment audio concatenated",
     "eer_OA_concat": "EER % OA with concatenated enrollment ↑ more private",

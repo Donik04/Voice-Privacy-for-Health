@@ -36,6 +36,8 @@ record() {
   } >> "$RUN/run_info.txt"
   [ -f exp/health_eval/summary.csv ] && cp exp/health_eval/summary.csv "$RUN/"
   [ -f exp/health_eval/summary.md ] && cp exp/health_eval/summary.md "$RUN/"
+  for f in privacy_utility.csv privacy_utility.md; do
+    [ -f "exp/health_eval/$f" ] && cp "exp/health_eval/$f" "$RUN/"; done
   ( cd exp/health_eval 2>/dev/null && find checks asv diagnosis markers wer vowel -mindepth 2 -maxdepth 2 \
       \( -name summary.csv -o -name problems.csv -o -name results.csv -o -name agreement.csv \
          -o -name metrics_per_seed.csv -o -name contrasts.csv -o -name sweep.csv -o -name sanity.csv \) \

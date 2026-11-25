@@ -4,7 +4,9 @@
 Reads whatever exists under exp/health_eval/ (missing evaluators just leave empty columns) and writes
 exp/health_eval/summary.csv and summary.md. Columns:
     check_status                     evaluator 5 (OK / WARN / FAIL)
-    eer_OA, eer_AA                   evaluator 1, all trials (%; OO is on the 'orig' row);
+    eer_OA, eer_AA, eer_SI           evaluator 1 (%; OO is on the 'orig' row); SI = semi-informed back-end,
+                                     on speaker-disjoint within-fold trials only (orig row: same back-end on
+                                     original speech); privacy_utility.py has the CIs;
                                      eer_<scen>_concat with concatenated enrollment (eval_asv.py --enroll_mode concat)
     auc_<feat>_<cond>                evaluator 2, speaker-level AUC, mean over seeds
     dauc_<feat>_matched              matched AUC - original AUC (paired, seed-averaged scores)

@@ -106,6 +106,9 @@ fi
 if has summary; then
   step "summary"
   python health/eval/summarize.py
+  # a failed run must not leave an older table behind for eval.sbatch to archive under this job
+  rm -f exp/health_eval/privacy_utility.csv exp/health_eval/privacy_utility.md
+  python health/eval/privacy_utility.py || echo "privacy_utility.md not written (see error above)"
   python health/eval/report.py || echo "report.html not written (see error above)"
 fi
-echo; echo "results: exp/health_eval/   (summary.csv, summary.md)"
+echo; echo "results: exp/health_eval/   (summary.csv/md; privacy_utility.csv/md = privacy vs health AUROC with CIs)"
