@@ -4,10 +4,13 @@
 #SBATCH --mem=48G
 #SBATCH --time=24:00:00
 #SBATCH --output=health/logs/%x-%j.out
+#SBATCH --open-mode=append
+#SBATCH --requeue
+#SBATCH --signal=B:USR1@900
 # All evaluators in one GPU job (WavLM, the ASV model and Whisper use the GPU; Praat/openSMILE the CPUs).
 # Once: bash health/eval/prepare_eval.sh (login node). Then, from the repo root, when the anonymization jobs are done:
-#     sbatch -p teaching-gpu -A courses --gres=gpu:1 health/eval/eval.sbatch                  # all datasets
-#     sbatch -p teaching-gpu -A courses --gres=gpu:1 health/eval/eval.sbatch torgo_sentence   # one dataset
+#     sbatch -p course_stats402 --qos=qos_course_stats402 --gres=gpu:1 health/eval/eval.sbatch                  # all datasets
+#     sbatch -p course_stats402 --qos=qos_course_stats402 --gres=gpu:1 health/eval/eval.sbatch torgo_sentence   # one dataset
 #     STEPS="checks markers" sbatch -p <cpu_partition> health/eval/eval.sbatch                # CPU-only steps
 # Environment variables (STEPS, SYSTEMS, ...) are passed through; see health/eval/run_eval.sh.
 #
@@ -99,5 +102,40 @@ else
   echo "code_check:  no CODE_MD5" >> "$RUN/run_info.txt"
 fi
 
-JOBS=${JOBS:-$n} bash health/eval/run_eval.sh "$@"
+# Automatic requeue at the time limit. Slurm sends USR1 to this script 15 min before the limit
+# (--signal=B:USR1@900): the script requeues the job under the same job id, so jobs that depend on it
+# with --dependency=afterany keep waiting. Each restart skips the units that finished before: every step,
+# and ASV per dataset (markers in exp/health_eval/.progress/<job id>/). Unfinished units start again from
+# the evaluators' on-disk caches (features, transcripts, ASV embeddings). At most MAX_REQUEUE restarts (default 3).
+MAX_REQUEUE=${MAX_REQUEUE:-3}
+PROG="exp/health_eval/.progress/${SLURM_JOB_ID:-local}"
+mkdir -p "$PROG"
+echo "restart:     ${SLURM_RESTART_COUNT:-0} of max $MAX_REQUEUE" >> "$RUN/run_info.txt"
+requeue() {
+  echo; echo "!!! time limit in <15 min ($(date '+%F %T')), restart ${SLURM_RESTART_COUNT:-0} of $MAX_REQUEUE"
+  if [ -n "${SLURM_JOB_ID:-}" ] && [ "${SLURM_RESTART_COUNT:-0}" -lt "$MAX_REQUEUE" ]; then
+    echo "requeued:    $(date '+%F %T')" >> "$RUN/run_info.txt"
+    scontrol requeue "$SLURM_JOB_ID" && echo "requeued job $SLURM_JOB_ID" || echo "scontrol requeue FAILED"
+  else
+    echo "not requeued (MAX_REQUEUE reached or not a Slurm job)"
+  fi
+}
+trap requeue USR1
+
+# a unit runs in the background so that the USR1 trap fires at once (bash defers traps during a foreground command)
+run_unit() {  # run_unit <unit name> <STEPS> <datasets...>
+  local unit=$1 steps=$2; shift 2
+  if [ -f "$PROG/${unit//\//_}" ]; then echo "== $unit: done in an earlier run of this job, skipped"; return 0; fi
+  STEPS="$steps" JOBS=${JOBS:-$n} bash health/eval/run_eval.sh "$@" & local pid=$! rc
+  while :; do rc=0; wait $pid || rc=$?; kill -0 $pid 2>/dev/null || break; done
+  [ $rc -eq 0 ] || return $rc
+  date '+%F %T' > "$PROG/${unit//\//_}"
+}
+for s in ${STEPS:-checks markers wer diagnosis vowel asv summary}; do
+  if [ "$s" = asv ] && [ $# -gt 0 ]; then
+    for d in "$@"; do run_unit "asv_$d" asv "$d"; done
+  else
+    run_unit "$s" "$s" "$@"
+  fi
+done
 echo "done=$(date)"
