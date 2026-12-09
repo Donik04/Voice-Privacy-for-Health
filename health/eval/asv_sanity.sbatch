@@ -5,10 +5,10 @@
 #SBATCH --time=04:00:00
 #SBATCH --output=health/logs/%x-%j.out
 # ASV evaluator sanity checks (health/eval/asv_sanity.py), from the repo root:
-#     sbatch -p teaching-gpu -A courses --gres=gpu:1 health/eval/asv_sanity.sbatch
-#     sbatch -p teaching-gpu -A courses --gres=gpu:1 health/eval/asv_sanity.sbatch saarb_vowel torgo_sentence
+#     sbatch -p course_stats402 --qos=qos_course_stats402 --gres=gpu:1 health/eval/asv_sanity.sbatch
+#     sbatch -p course_stats402 --qos=qos_course_stats402 --gres=gpu:1 health/eval/asv_sanity.sbatch saarb_vowel torgo_sentence
 # Do not run it while an eval job is running: both write the embedding cache exp/health_eval/asv/_emb/.
-# On teaching-gpu (1 job per user) chain it:  --dependency=afterany:<eval job id>
+# One GPU job at a time: chain it with  --dependency=afterany:<eval job id>
 # Result: exp/health_eval/asv/_sanity/report.txt
 set -eo pipefail
 cd "$SLURM_SUBMIT_DIR"

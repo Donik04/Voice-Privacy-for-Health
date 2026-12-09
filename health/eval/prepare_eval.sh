@@ -43,11 +43,11 @@ for d in ds:
 print(f"\n{len(ds)} datasets, {total} anonymized outputs")
 EOF
 
-echo; echo "== jobs in the queue (teaching-gpu allows 1 job per user)"
+echo; echo "== jobs in the queue (one GPU job at a time)"
 squeue -u "$USER" -o "%.10i %.12P %.20j %.8T %.10M %R" 2>/dev/null || true
 cat <<'EOF'
 
 Next (when no anonymization job is running):
-    sbatch -p teaching-gpu -A courses --gres=gpu:1 health/eval/eval.sbatch
+    sbatch -p course_stats402 --qos=qos_course_stats402 --gres=gpu:1 health/eval/eval.sbatch
 Results: results/health_eval/<date>_<job>/   (latest -> newest run)
 EOF

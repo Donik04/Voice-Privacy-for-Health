@@ -12,12 +12,30 @@ export ANON_RE='_(mcadams(_a[0-9]+)?|sttts|BM[1-3]|B4|asrbn_.+|knnvc|resynth)$'
 
 if [ "$part" != eval ]; then
   echo "================ anonymization (configs/health/*.yaml) ================"
-  q=$(command -v squeue >/dev/null && squeue -h -u "$USER" -o "%j|%T" 2>/dev/null)
+  q=$(command -v squeue >/dev/null && squeue -h -u "$USER" -o "%j|%T|%i" 2>/dev/null)
+  multi=$(printf '%s\n' "$q" | awk -F'|' '$1=="anon_multi" {print $3"|"$2}')   # jobid|state
+  # configs a queued/running anon_multi job has not started yet: its "todo:" log line, else its sbatch submit line
+  waiting=$(printf '%s\n' "$multi" | while IFS='|' read -r id state; do
+    [ -n "$id" ] || continue
+    names=$(sed -n 's/^todo: //p' "health/logs/anon_multi-$id.out" 2>/dev/null)
+    [ -n "$names" ] || names=$(sacct -j "$id" -X -n -P -o SubmitLine 2>/dev/null | grep -o '[^ /]*__[^ /]*\.yaml' | sed 's/\.yaml$//')
+    for n in $names; do echo "$n|$id"; done
+  done)
   for cfg in configs/health/*.yaml; do
     [ -e "$cfg" ] || { echo "no configs in configs/health/ (run health/make_configs.py)"; break; }
     name=$(basename "$cfg" .yaml)
     st=$(printf '%s\n' "$q" | awk -F'|' -v n="$name" '$1==n {print $2; exit}')
     log=$(ls -t health/logs/"$name"-*.out 2>/dev/null | head -1)
+    # a config inside a queued/running anon_multi job writes health/logs/<config>-<that job id>.out
+    lid=${log##*-}; lid=${lid%.out}
+    [ -z "$st" ] && [ -n "$log" ] && st=$(printf '%s\n' "$multi" | awk -F'|' -v i="$lid" '$1==i {print $2; exit}')
+    # ...unless it already ended with an error inside that still-running job
+    [ -n "$st" ] && grep -qE "end +$name .*exit=[1-9]" "health/logs/anon_multi-$lid.out" 2>/dev/null && st=
+    if [ -z "$st" ] && [ ! -e "health/logs/done/$name" ]; then
+      wid=$(printf '%s\n' "$waiting" | awk -F'|' -v n="$name" '$1==n {print $2; exit}')
+      # a config that already has a log from that job has started (and ended, since st is empty)
+      [ -n "$wid" ] && [ "$wid" != "$lid" ] && { st=QUEUED; log="(waits its turn in anon_multi job $wid)"; }
+    fi
     if [ -e "health/logs/done/$name" ]; then s="DONE"; log=
     elif [ -n "$st" ]; then s="$st"
     elif [ -n "$log" ]; then s="FAILED"
@@ -49,7 +67,7 @@ if [ "$part" != eval ]; then
   total=$(ls configs/health/*.yaml 2>/dev/null | wc -l)
   done_n=$(ls health/logs/done 2>/dev/null | wc -l)
   echo "configs: $total   done markers: $done_n   (FAILED = has a log but no done marker and not queued:"
-  echo "         read its log; resubmit with GPU_PART=... bash health/submit_all.sh '<name>')"
+  echo "         read its log; resubmit with bash health/submit_all.sh '<name>')"
   echo
 fi
 

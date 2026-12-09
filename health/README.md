@@ -11,7 +11,7 @@ All commands run from the VPC repo root (`~/STATS-402/Voice-Privacy-Challenge-20
 | 3b. Analysis columns + subsets | login node | `python health/annotate_labels.py saarb_phrase torgo_sentence`: adds `unit`, `in_analysis`, `exclude_reason` (+ Saarbrücken `adult`, `matched`; TORGO `item_kind`, `prompt_key`, `prompt_shared`) to `data/<ds>/labels.csv` and writes `data/<ds>/subsets/*.txt`; never changes ids or audio. Safe to rerun, also on dirs that already have anonymized outputs |
 | 4. Configs | login node | `python health/make_configs.py androids_reading androids_interview` |
 | 5. Pre-fetch lazy models (only if compute nodes lack internet) | login node | `bash health/warmup.sh androids_reading` |
-| 6. Submit | login node | `GPU_PART=<gpu> CPU_PART=<cpu> bash health/submit_all.sh` |
+| 6. Submit | login node | `bash health/submit_all.sh` (course_stats402 + qos_course_stats402 by default) |
 
 Output: `data/<dataset><suffix>/` (e.g. `data/androids_reading_BM1/`), same utterance ids as the input,
 so `data/<dataset>/labels.csv` joins directly onto the anonymized audio.
@@ -49,7 +49,7 @@ Install on the cluster (no pip installs): laptop `bash health/tools/build_knnvc_
 | Step | Where | Command |
 |---|---|---|
 | 1. Dirs + extra packages (parselmouth, openSMILE) + plan | login node, once | `bash health/eval/prepare_eval.sh` |
-| 2. All evaluators, all datasets | GPU job | `sbatch -p teaching-gpu -A courses --gres=gpu:1 health/eval/eval.sbatch` |
+| 2. All evaluators, all datasets | GPU job | `sbatch -p course_stats402 --qos=qos_course_stats402 --gres=gpu:1 health/eval/eval.sbatch` |
 | 3. Results of that job | | `results/health_eval/<date>_<job>/` (`latest` = newest): `summary.md`, `run_info.txt`, `run.log`, `tables/` |
 | (or) quick output check only | login node | `python health/eval/check_outputs.py torgo_sentence` |
 

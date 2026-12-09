@@ -19,7 +19,7 @@
 #                 unzipped release by hand. Skipped when missing. NEUROVOZ_ARGS="--sex_one_is female" if the
 #                 manifest builder's pitch check says the Sex column is coded the other way round.
 #   kNN-VC and the resynthesis control are configured only after health/knnvc/apply_knnvc_bundle.sh.
-#   GPU_PART / CPU_PART  optional. Slurm partitions; auto-detected from sinfo when unset.
+#   GPU_PART / CPU_PART  optional. Slurm partitions; default course_stats402 (with qos_course_stats402) for both.
 #   WARMUP=1      pre-fetch lazily-downloaded models on the login node (if compute nodes lack internet).
 #   DRY=1         do everything except submitting; prints the sbatch commands instead.
 #   SKIP_INSTALL=1  skip the installer (e.g. when it already succeeded).
@@ -122,18 +122,11 @@ fi
 
 # ---------------------------------------------------------------- 6. submit
 step "6/6 submit"
-if [ -z "$GPU_PART" ] && command -v sinfo >/dev/null; then
-  GPU_PART=$(sinfo -h -o "%P %G" | awk 'tolower($2) ~ /gpu/ {sub(/\*$/,"",$1); print $1; exit}')
-fi
-if [ -z "$CPU_PART" ] && command -v sinfo >/dev/null; then
-  CPU_PART=$(sinfo -h -o "%P" | awk '/\*$/ {sub(/\*$/,""); print; exit}')
-fi
-echo "GPU partition: ${GPU_PART:-<none found>}   CPU partition: ${CPU_PART:-<none found>}"
-[ -n "$GPU_PART" ] || { echo "No GPU partition found. Check 'sinfo -o \"%P %G %l\"' and rerun with GPU_PART=..."; exit 1; }
-
-for d in "${FULL[@]}" "${WORDS[@]}"; do
-  GPU_PART=$GPU_PART CPU_PART=${CPU_PART:-$GPU_PART} DRY=$DRY bash health/submit_all.sh "*__$d"
-done
+GPU_PART=${GPU_PART:-course_stats402}; CPU_PART=${CPU_PART:-$GPU_PART}
+echo "GPU partition: $GPU_PART   CPU partition: $CPU_PART"
+# one call, so that on the course partition all configs go into a single 1-GPU job
+pats=(); for d in "${FULL[@]}" "${WORDS[@]}"; do pats+=("*__$d"); done
+[ ${#pats[@]} -gt 0 ] && GPU_PART=$GPU_PART CPU_PART=$CPU_PART DRY=$DRY bash health/submit_all.sh "${pats[@]}"
 echo
 [ -n "$DRY" ] && echo "DRY run: nothing submitted." || echo "Submitted. Watch with:  squeue -u \$USER   logs: health/logs/"
 echo "Output: data/<dataset>_<system>/  e.g. data/torgo_sentence_BM1/"

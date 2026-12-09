@@ -7,7 +7,7 @@ evaluator is broken or the task is too hard for the model. These checks tell whi
 Run in a GPU job from the repo root, after any running eval job has finished (both write the embedding
 cache exp/health_eval/asv/_emb/):
     python health/eval/asv_sanity.py saarb_vowel saarb_phrase:saarb_vowel torgo_sentence torgo_word
-    sbatch -p teaching-gpu -A courses --gres=gpu:1 health/eval/asv_sanity.sbatch     # same, as a job
+    sbatch -p course_stats402 --qos=qos_course_stats402 --gres=gpu:1 health/eval/asv_sanity.sbatch     # same, as a job
 
 Checks
     1 mapping  per dataset (original data dir; with --map_systems also every anonymized one): --n_map

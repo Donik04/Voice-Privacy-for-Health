@@ -1,17 +1,17 @@
 #!/bin/bash
 #SBATCH --job-name=anon_multi
-#SBATCH --gres=gpu:4
-#SBATCH --cpus-per-task=32
-#SBATCH --mem=192G
+#SBATCH --gres=gpu:1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=48G
 #SBATCH --time=2-00:00:00
 #SBATCH --output=health/logs/%x-%j.out
-# Several anonymization configs in ONE Slurm job, one config per GPU at a time.
-# DKUCC teaching-gpu allows 1 job and 1 GPU per user: request --gres=gpu:1 --cpus-per-task=8 --mem=48G there,
-# and the configs then run one after another inside this one job.
+# Several anonymization configs in ONE Slurm job on ONE GPU: the configs run one after another.
+# We submit 1 GPU job at a time (DKUCC course partition course_stats402, shared by the class), so this is the way to run
+# many configs there. The job refuses to start with more than 1 GPU unless MULTI_GPU_OK=1 is exported
+# (only for partitions that allow it, e.g. common-gpu L20/H20).
+# Prefer health/submit_gpu.sh, which also refuses to submit while you already have a GPU job:
+#     FORCE_COMPUTE=true bash health/submit_gpu.sh health/anon_multi.sbatch configs/health/B4__*.yaml
 # FORCE_COMPUTE=true (exported by the submitting shell) deletes and regenerates existing outputs.
-# From the repo root:
-#     sbatch -A courses -p teaching-gpu health/anon_multi.sbatch configs/health/BM1__*.yaml configs/health/B5__*.yaml
-#     sbatch -A courses -p teaching-gpu --gres=gpu:2 --cpus-per-task=16 --mem=96G health/anon_multi.sbatch ...
 # Each config logs to health/logs/<config>-<jobid>.out and gets health/logs/done/<config> when it
 # finishes, like anon.sbatch; configs that are already done are skipped. This file's own log
 # (health/logs/anon_multi-<jobid>.out) lists start / end / exit code of every config.
@@ -24,6 +24,9 @@ mkdir -p health/logs/done
 
 IFS=',' read -r -a gpus <<< "${CUDA_VISIBLE_DEVICES:?no GPUs allocated}"
 n=${#gpus[@]}
+if [ "$n" -gt 1 ] && [ -z "$MULTI_GPU_OK" ]; then
+  echo "refusing to run on $n GPUs: request --gres=gpu:1 (or export MULTI_GPU_OK=1 where the partition allows it)"; exit 1
+fi
 per=$(( ${SLURM_CPUS_PER_TASK:-8} / n )); [ $per -ge 1 ] || per=1
 export OMP_NUM_THREADS=$per MKL_NUM_THREADS=$per OPENBLAS_NUM_THREADS=$per NUMEXPR_NUM_THREADS=$per
 echo "host=$(hostname)  gpus=${gpus[*]}  cpus/config=$per  start=$(date)"
@@ -32,10 +35,12 @@ nvidia-smi --query-gpu=index,name,memory.total --format=csv
 
 todo=()
 for cfg in "$@"; do
+  [ -f "$cfg" ] || { echo "missing config: $cfg"; exit 1; }
   name=$(basename "$cfg" .yaml)
   if [ -e "health/logs/done/$name" ]; then echo "skip $name (finished)"; else todo+=("$cfg"); fi
 done
 echo "${#todo[@]} configs to run on $n GPUs"
+echo "todo: $(for c in "${todo[@]}"; do basename "$c" .yaml; done | tr '\n' ' ')"   # read by health/status.sh
 
 declare -a pid slotname
 fails=0
@@ -57,6 +62,7 @@ for cfg in "${todo[@]}"; do
   done
   # re-check: another job (e.g. a CPU run of the same config) may have finished it meanwhile
   if [ -e "health/logs/done/$name" ]; then echo "$(date +%T)  skip  $name (finished elsewhere)"; continue; fi
+  [ -f "$cfg" ] || { echo "$(date +%T)  FAIL  $name (config $cfg disappeared; was configs/health/ regenerated?)"; fails=$((fails + 1)); continue; }
   echo "$(date +%T)  start $name  (GPU ${gpus[$s]})"
   ( CUDA_VISIBLE_DEVICES=${gpus[$s]} python run_anonymization.py --config "$cfg" \
       --force_compute "${FORCE_COMPUTE:-false}" && touch "health/logs/done/$name" ) > "health/logs/$name-$SLURM_JOB_ID.out" 2>&1 &
