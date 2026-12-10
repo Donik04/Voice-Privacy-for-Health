@@ -1,7 +1,7 @@
 #!/bin/bash
 # Is the code here the code on GitHub? Read-only; run on the cluster (or anywhere) from inside the repo:
 #     bash health/tools/verify_code.sh            # compares with the last fetched vph/main
-#     FETCH=1 bash health/tools/verify_code.sh    # fetch first (login node, after source health/proxy_env.sh)
+#     FETCH=1 bash health/tools/verify_code.sh    # fetch first (login node, after source health/setup/offline/proxy_env.sh)
 # Checks: 1) HEAD is the GitHub commit, 2) no tracked file differs from that commit (the cluster's patched
 # installers are skip-worktree and listed separately), 3) a marker line of each recent fix is present.
 cd "$(git rev-parse --show-toplevel)" || exit 1
@@ -40,7 +40,7 @@ check health/eval/eval_vowel.py         'unit_of(labels, u)'               'vowe
 check health/eval/eval_diagnosis.py     'n_spk_min < 2'                    'diagnosis skips a feature instead of returning'
 check health/eval/check_outputs.py      'voice_mapping'                    'B4 voice-mapping level in checks/summary'
 check health/eval/eval.sbatch           'git commit:'                      'eval jobs record the git commit'
-check health/anon.sbatch                'FORCE_COMPUTE'                    'anon jobs pass FORCE_COMPUTE through'
+check health/anonymize/anon.sbatch                'FORCE_COMPUTE'                    'anon jobs pass FORCE_COMPUTE through'
 check anonymization/pipelines/nac/data.py "prefixes = {s.split('-', 1)[0]" 'B4 speaker voices ignore the dataset prefix'
 check anonymization/modules/sttts_multi/prosody/extraction/ims_prosody_extraction.py \
       'torch.isfinite(pitch).all()'     'BM2 flat prosody for unvoiced utterances'

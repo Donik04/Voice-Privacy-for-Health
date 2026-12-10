@@ -82,7 +82,7 @@ class KnnVCPipeline(Pipeline):
     def _load_models(self):
         repo = Path(self.m.get('repo_dir', 'third_party/knn-vc')).resolve()
         if not (repo / 'matcher.py').is_file():
-            raise FileNotFoundError(f'kNN-VC code not found in {repo} (run health/knnvc/apply_knnvc_bundle.sh)')
+            raise FileNotFoundError(f'kNN-VC code not found in {repo} (run health/anonymize/knnvc/apply_knnvc_bundle.sh)')
         sys.path.insert(0, str(repo))
         from wavlm.WavLM import WavLM, WavLMConfig
         from hifigan.models import Generator

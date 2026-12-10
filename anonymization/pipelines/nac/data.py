@@ -33,7 +33,7 @@ def _voice_for_speaker(speaker, voices, seed):
 def _person_of(spk_ids):
     """Speaker id -> the person it names, for hashing voices.
 
-    health/prepare_corpus.py prefixes every speaker with its dataset ('saarbphrase-1', 'saarbvowel-1'), so
+    health/data/prepare_corpus.py prefixes every speaker with its dataset ('saarbphrase-1', 'saarbvowel-1'), so
     hashing the full id would give the same person a different Bark voice in each task of a corpus, and
     the cross-task ASV attack (eval_asv.py enrolls saarb_phrase speakers from saarb_vowel, matched by the
     id without that prefix) would no longer test a speaker-level mapping. When every speaker of the dataset

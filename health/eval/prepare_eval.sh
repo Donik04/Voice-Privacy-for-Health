@@ -10,7 +10,7 @@
 set -e
 cd "$(dirname "$0")/../.."
 source env.sh
-source health/cache_env.sh
+source health/setup/cache_env.sh
 
 mkdir -p health/logs results/health_eval exp/health_eval
 echo "dirs ok: health/logs results/health_eval exp/health_eval"
@@ -30,7 +30,7 @@ sys.path.insert(0, "health/eval")
 from common import DATA, discover_systems, read_kaldi
 ds = sorted(p.parent.name for p in DATA.glob("*/labels.csv") if not p.parent.name.startswith("warmup"))
 if not ds:
-    sys.exit("no data/<dataset>/labels.csv: run health/prepare_corpus.py first")
+    sys.exit("no data/<dataset>/labels.csv: run health/data/prepare_corpus.py first")
 total = 0
 for d in ds:
     n = len(read_kaldi(DATA / d / "wav.scp"))

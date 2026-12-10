@@ -234,12 +234,16 @@ __marimo__/
 # health study: generated or cluster-local files (no recordings, labels or results in git)
 health/logs/
 health/diagnostics/
-health/.push_backup/
-health/manifests/*.csv
-health/manifests/*.txt
+health/data/manifests/*.csv
+health/data/manifests/*.txt
 health/eval/CODE_MD5
 configs/health/
 results/
 report.html
 summary.csv
 summary.md
+# outputs of evaluator runs started from the repo root instead of exp/health_eval/
+/checks/
+/markers/
+/wer/
+/evaluation-results/

@@ -1,0 +1,22 @@
+# Resynthesis-only control: the speaker's own WavLM-Large layer-6 features through kNN-VC's prematched
+# HiFi-GAN, with no conversion (the "kNN-VCr" control of Franzreb et al. 2026). What changes here is what
+# the vocoder alone removes, which must not be counted as anonymization.
+# Template for health/anonymize/make_configs.py: it fills in the dataset.
+data_dir: data
+results_dir: wav # output example ./data/androids_reading_resynth/wav
+pipeline: knnvc
+anon_suffix: _resynth
+
+datasets:
+  - name: placeholder
+    data: placeholder
+
+modules:
+  anon_suffix: !ref <anon_suffix>
+  mode: resynth
+  repo_dir: third_party/knn-vc
+  wavlm_ckpt: exp/knnvc_models/WavLM-Large.pt
+  hifigan_ckpt: exp/knnvc_models/prematch_g_02500000.pt
+  loudness: source
+  max_chunk_s: 60
+  anon_level_utt: [placeholder]   # unused in resynth mode

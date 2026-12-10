@@ -20,7 +20,7 @@
 #   UTT_LIST       restrict every evaluator to the utterance ids in these files (space-separated), e.g. the
 #                  age-matched list milestone1/EDA-code/outputs/clean/saarb_phrase_matched_utts.txt;
 #                  results go to <evaluator>/<dataset>@$UTT_TAG/ (UTT_TAG default: subset), full-set results stay.
-#                  The analysis subsets written by health/annotate_labels.py (run it once first):
+#                  The analysis subsets written by health/data/annotate_labels.py (run it once first):
 #                    UTT_LIST="data/saarb_phrase/subsets/matched.txt data/torgo_sentence/subsets/shared.txt" \
 #                    UTT_TAG=main bash health/eval/run_eval.sh saarb_phrase torgo_sentence
 #                  (a dataset none of whose ids is in the lists is skipped)
@@ -32,7 +32,7 @@
 set -e
 cd "$(dirname "$0")/../.."
 [ -f env.sh ] && source env.sh
-[ -f health/cache_env.sh ] && source health/cache_env.sh
+[ -f health/setup/cache_env.sh ] && source health/setup/cache_env.sh
 export HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1} TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1}
 export PYTHONUNBUFFERED=1
 

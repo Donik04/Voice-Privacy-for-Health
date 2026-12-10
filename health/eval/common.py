@@ -1,6 +1,6 @@
 """Shared helpers for the health evaluation scripts (health/eval/*.py).
 
-Conventions (set by health/prepare_corpus.py and the VPC pipelines):
+Conventions (set by health/data/prepare_corpus.py and the VPC pipelines):
     data/<dataset>/                 original 16 kHz data dir: wav.scp utt2spk spk2gender utt2lang labels.csv
     data/<dataset><suffix>/         anonymized copy, same utterance ids, e.g. data/torgo_sentence_BM1/
 System name = the suffix without the leading underscore (BM1, mcadams, mcadams_a50, B4, sttts, asrbn_...).
@@ -78,7 +78,7 @@ def load_labels(dataset):
     """labels.csv of the original dataset -> dict utt -> row (label as int, lang lower-case)."""
     p = DATA / dataset / "labels.csv"
     if not p.exists():
-        sys.exit(f"{p} not found: run health/prepare_corpus.py for {dataset} first")
+        sys.exit(f"{p} not found: run health/data/prepare_corpus.py for {dataset} first")
     rows = {}
     for r in csv.DictReader(open(p, newline="", encoding="utf-8")):
         try:
@@ -91,7 +91,7 @@ def load_labels(dataset):
 
 
 def unit_of(labels, utt):
-    """Scoring unit of an utterance: labels.csv `unit` (health/annotate_labels.py) or else the speaker.
+    """Scoring unit of an utterance: labels.csv `unit` (health/data/annotate_labels.py) or else the speaker.
     A speaker recorded under both labels (12 Saarbruecken speakers) is two units, <speaker>_L0 / _L1, so a
     speaker-level score never averages a healthy and a pathological session. Cross-validation folds still
     group by `speaker` (one person never in train and test). The label-stratified speaker bootstrap

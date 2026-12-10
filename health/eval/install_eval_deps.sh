@@ -5,7 +5,7 @@
 set -e
 cd "$(dirname "$0")/../.."
 source env.sh
-pip install "praat-parselmouth>=0.4.3" "opensmile>=2.5.0"
+pip install -r health/requirements.txt
 python - <<'EOF'
 import parselmouth, opensmile
 print("parselmouth", parselmouth.__version__, "(Praat", parselmouth.PRAAT_VERSION + ")")

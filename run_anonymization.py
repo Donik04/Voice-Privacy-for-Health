@@ -35,15 +35,15 @@ if not hasattr(torchaudio, 'list_audio_backends'):
         return ['soundfile', 'sox', 'ffmpeg']
     torchaudio.list_audio_backends = list_audio_backends
 
-# Offline cluster: torch.hub repos are pre-placed in <repo>/.cache/torch/hub (health/apply_offline_bundle.sh).
-# Default TORCH_HOME there when the caller did not set it (health/cache_env.sh does), and load hub repos
+# Offline cluster: torch.hub repos are pre-placed in <repo>/.cache/torch/hub (health/setup/offline/apply_offline_bundle.sh).
+# Default TORCH_HOME there when the caller did not set it (health/setup/cache_env.sh does), and load hub repos
 # that exist in that cache from disk (source='local'), so torch.hub never needs to contact github.com.
 _repo_torch_home = Path(__file__).resolve().parent / '.cache' / 'torch'
 if (_repo_torch_home / 'hub').is_dir():  # only on machines that use the in-repo offline cache
     os.environ.setdefault('TORCH_HOME', str(_repo_torch_home))
     # The pipeline install.sh scripts run below rm -rf their exp/*_models folder when the script's hash
     # changed (env.sh trigger_new_install); offline, nothing can be re-downloaded. Same default as
-    # health/cache_env.sh, for runs started without sourcing it.
+    # health/setup/cache_env.sh, for runs started without sourcing it.
     os.environ.setdefault('NEW_INSTALL_TRIGGER', 'no')
 # Without an explicit ref, torch.hub first asks github.com whether the repo has a 'main' branch, even when
 # the cache exists. It only falls back to the cache on a URLError; a dropped connection
@@ -153,7 +153,7 @@ if __name__ == '__main__':
         from anonymization.pipelines.ssl.ssl_pipeline import SSLPipeline as pipeline
     elif config['pipeline'] == "knnvc":
         # kNN-VC and the resynthesis-only control (health study; code and models from
-        # health/knnvc/apply_knnvc_bundle.sh, no installer)
+        # health/anonymize/knnvc/apply_knnvc_bundle.sh, no installer)
         from anonymization.pipelines.knnvc import KnnVCPipeline as pipeline
     elif config['pipeline'] == "template":
         from anonymization.pipelines.template import TemplatePipeline as pipeline

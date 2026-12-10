@@ -13,7 +13,7 @@
 set -eo pipefail
 cd "$SLURM_SUBMIT_DIR"
 [ -f env.sh ] && source env.sh
-[ -f health/cache_env.sh ] && source health/cache_env.sh
+[ -f health/setup/cache_env.sh ] && source health/setup/cache_env.sh
 export HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1} TRANSFORMERS_OFFLINE=${TRANSFORMERS_OFFLINE:-1} PYTHONUNBUFFERED=1
 nvidia-smi --query-gpu=name,memory.total --format=csv 2>/dev/null || echo "(no GPU)"
 python health/eval/asv_sanity.py "$@" $SANITY_ARGS

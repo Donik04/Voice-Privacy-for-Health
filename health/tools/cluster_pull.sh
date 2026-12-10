@@ -1,7 +1,7 @@
 #!/bin/bash
 # Update the CLUSTER's code from GitHub (Donik04/Voice-Privacy-for-Health, main) without touching the
 # cluster's patched installers. Run on the LOGIN node, from inside the repo, in an SSH session with the laptop
-# proxy tunnel, after `source health/proxy_env.sh` (the cluster cannot reach GitHub by itself).
+# proxy tunnel, after `source health/setup/offline/proxy_env.sh` (the cluster cannot reach GitHub by itself).
 #
 #   First time (this script is not on the cluster yet):
 #     git remote add vph https://github.com/Donik04/Voice-Privacy-for-Health.git && git fetch vph

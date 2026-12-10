@@ -1,0 +1,4 @@
+# Extra Python packages for the health study, on top of the VPC 2026 environment (../requirements.txt,
+# installed by ./00_install.sh). Installed by health/eval/install_eval_deps.sh.
+praat-parselmouth>=0.4.3   # Praat F0, jitter, shimmer, HNR, CPPS, formants (eval_markers.py, eval_vowel.py)
+opensmile>=2.5.0           # eGeMAPS v02 functionals (eval_markers.py, eval_diagnosis.py)
