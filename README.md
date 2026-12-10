@@ -35,8 +35,9 @@ inference have to be measured separately. The full analysis is in the final repo
 ## Repository structure
 
 The repository is a fork of the official VPC 2026 recipe. Everything written for this project is in
-[health/](health/). The other folders are the challenge code, which the project calls without changes
-to the model settings.
+[health/](health/). The other folders are the challenge code that the project uses, unchanged in its model
+settings. The challenge's own download, run and evaluation scripts are not included, because the study
+does not use them.
 
 ```
 .
@@ -45,26 +46,22 @@ to the model settings.
 │   ├── README.md                detailed reference: every step, script, option and output
 │   ├── requirements.txt         extra Python packages on top of the VPC environment
 │   ├── setup/                   install the anonymizers and models, cache settings, install checks
-│   │   └── offline/             only for clusters without internet: laptop-side bundles and proxy
 │   ├── data/                    corpus download, manifests, 16 kHz data dirs, analysis subsets
 │   │   ├── download/            download_torgo.sh, download_saarbruecken.sh
 │   │   └── manifests/           one manifest builder per corpus
 │   ├── anonymize/               configs per (system, dataset), Slurm submission, kNN-VC pipeline setup
 │   │   ├── configs/             templates for the non-VPC systems (kNN-VC, resynthesis control)
 │   │   └── knnvc/               kNN-VC install and target-speaker pool
-│   ├── eval/                    the evaluators and the summary tables
-│   └── tools/                   Slurm job submission, status reports, cluster code sync
+│   ├── eval/                    the evaluators, the result tables and the supplementary attacks
+│   └── cluster/                 DKU cluster helpers: 1-GPU job submission, status reports, code sync
+│       └── offline/             only for clusters without internet: laptop-side bundles and proxy
 ├── anonymization/               VPC anonymization pipelines and modules (+ knnvc pipeline added here)
 ├── evaluation/                  VPC evaluation models (ASV, ASR, SER), used by health/eval
-├── configs/                     official VPC configs (track1, track2), the base of every health config
+├── configs/                     official VPC anonymization configs (track1, track2), the base of every health config
 ├── run_anonymization.py         VPC entry point that runs one anonymization config
-├── run_evaluation.py            VPC challenge evaluation (not used by the health study)
+├── utils/                       VPC helper functions used by the pipelines
 ├── 00_install.sh                creates the Python environment (micromamba, Python 3.11, PyTorch 2.8, CUDA 12.8)
-├── 01_download_data_model_*.sh  VPC challenge downloads (data + models, only the ASV model is needed here)
-├── 02_run_track*.sh             the challenge's own run scripts (not used by the health study)
 ├── requirements.txt             Python packages of the VPC environment
-├── scripts/, utils/             VPC helper scripts
-├── results/                     VPC reference results of the baselines on the challenge data
 └── docs/VPC2026_README.md       the original VPC 2026 README
 ```
 
@@ -97,24 +94,19 @@ source env.sh
 source health/setup/cache_env.sh                  # keep model caches inside the repo
 bash health/setup/install_all_anonymizers.sh      # install every anonymization pipeline and its models
 
-# ASV model of the VPC evaluation (the asv_ssl block of 01_download_data_model_track2.sh)
-mkdir -p exp && wget -O exp/.asv_ssl.zip https://duke.app.box.com/shared/static/wo07rwi5xcgam1v6qlzfnzb536rqug14
-(cd exp && unzip .asv_ssl.zip)
-
-bash health/eval/install_eval_deps.sh             # Parselmouth + openSMILE, checks the evaluation models
+bash health/setup/download_models.sh             # the VPC ASV model (exp/asv_ssl) used by the evaluation
+bash health/eval/prepare_eval.sh                  # Parselmouth + openSMILE, checks the evaluation models
 bash health/setup/check_installs.sh               # read-only report of what is installed
 ```
 
-The challenge scripts `01_download_data_model_track*.sh` would also download the VPC challenge corpora
-(LibriSpeech, MLS, IEMOCAP), which the health study does not use. That is why only the ASV model is fetched
-here. Whisper-large-v3 for the WER evaluation is installed with the BM2/BM3 pipeline.
+Whisper-large-v3 for the WER evaluation is installed with the BM2/BM3 pipeline.
 
 `health/setup/cache_env.sh` sets `NEW_INSTALL_TRIGGER=no`. Keep it sourced whenever you run an `install.sh`
 by hand, because the VPC installers otherwise delete and re-download their models whenever an installer
 file changes.
 
 If the compute nodes have no internet, follow the offline route in [health/README.md](health/README.md)
-(bundles built on a laptop with [health/setup/offline/](health/setup/offline/)).
+(bundles built on a laptop with [health/cluster/offline/](health/cluster/offline/)).
 
 ## How to run
 
@@ -151,7 +143,7 @@ Step by step, or without Slurm:
 ```bash
 python health/anonymize/make_configs.py torgo_sentence saarb_phrase     # -> configs/health/<system>__<dataset>.yaml
 python run_anonymization.py --config configs/health/BM1__torgo_sentence.yaml   # one system, one dataset
-bash health/anonymize/submit_all.sh                    # or: one Slurm job per config
+bash health/anonymize/submit_all.sh                    # or: every config in one GPU job (+ one CPU job for McAdams)
 ```
 
 Each run writes `data/<dataset>_<system>/` with the same utterance ids as the original, so
@@ -161,13 +153,12 @@ dataset list (and alpha for the McAdams sweep). Every model setting stays as the
 ### 3. Evaluation
 
 ```bash
-bash health/eval/prepare_eval.sh                          # once: dirs, packages, plan of what will be scored
 bash health/eval/run_eval.sh                              # every dataset and system, inside a GPU session
 bash health/eval/run_eval.sh torgo_sentence saarb_phrase  # some datasets
 STEPS="checks markers" SYSTEMS="BM1 mcadams" bash health/eval/run_eval.sh   # some evaluators / systems
 
 # Slurm (records the run in results/health_eval/<date>_<job>/):
-bash health/tools/submit_gpu.sh health/eval/eval.sbatch
+bash health/cluster/submit_gpu.sh health/eval/eval.sbatch
 
 # Main analysis subsets (age/sex-matched SVD speakers, shared TORGO prompts):
 UTT_LIST="data/saarb_phrase/subsets/matched.txt data/torgo_sentence/subsets/shared.txt" \
@@ -175,7 +166,7 @@ UTT_LIST="data/saarb_phrase/subsets/matched.txt data/torgo_sentence/subsets/shar
 ```
 
 `run_eval.sh` runs output checks, acoustic markers, WER, health classification, vowel identity, ASV and the
-summary tables in that order. Supplementary analyses run on the cached features:
+result tables (`tables.py`) in that order. Supplementary analyses run on the cached features:
 
 ```bash
 python health/eval/demographic_attack.py torgo_sentence saarb_phrase   # sex and age inference
@@ -189,6 +180,7 @@ python health/eval/status_table.py                                     # which (
 |---|---|
 | `exp/health_eval/summary.md`, `summary.csv` | one privacy-utility row per (dataset, system) |
 | `exp/health_eval/privacy_utility.md` | headline table: EER per attacker with CIs, health AUROC, WER |
+| `exp/health_eval/report.html` | every result table on one page, per dataset |
 | `exp/health_eval/<evaluator>/<dataset>/` | per-evaluator results (`asv`, `diagnosis`, `markers`, `wer`, `vowel`, `checks`) |
 | `exp/health_eval/demographics/`, `asv/_linkability/` | supplementary attacks |
 | `results/health_eval/<date>_<job>/` | archived copy of one evaluation job with its settings, package versions and code commit |
@@ -210,7 +202,7 @@ python health/eval/status_table.py                                     # which (
   Androids builders are included, but those corpora were not part of the reported results and the NeuroVoz
   builder was written from the dataset paper without access to the release.
 * **Small TORGO sample.** TORGO has 15 speakers (8 patients, 7 controls), so its speaker-level AUROCs have wide
-  intervals. Use leave-one-speaker-out folds there (`DIAG_ARGS="--folds 0"`).
+  intervals. `run_eval.sh` therefore uses leave-one-speaker-out folds for the TORGO datasets.
 * **Confounds.** SVD patients are older than the controls, so health and age are entangled unless the
   matched subset is used. TORGO patients and controls differ in recording conditions and prompt sets, which
   is why the classifiers are compared with channel, timing and transcript controls.

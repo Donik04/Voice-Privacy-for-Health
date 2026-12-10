@@ -1,3 +1,9 @@
+> [!NOTE]
+> This is the original README of the VoicePrivacy Challenge 2026 recipe, kept for reference. The health
+> study fork does not include the challenge's download, run and evaluation scripts (`01_download_data_model_*.sh`,
+> `02_run_track*.sh`, `run_evaluation.py`, `scripts/`, `results/`): get them from the
+> [upstream repository](https://github.com/Voice-Privacy-Challenge/Voice-Privacy-Challenge-2026) to run the challenge itself.
+
 ## ⚠️ What's New — September 1, 2026
 
 > [!IMPORTANT]

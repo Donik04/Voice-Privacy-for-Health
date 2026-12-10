@@ -17,7 +17,7 @@
 # Every job is recorded in results/health_eval/<YYYYmmdd-HHMM>_<job>/:
 #     run.log         full output of the job
 #     run_info.txt    command, settings, host/GPU, package versions, code checksums, exit status
-#     summary.csv/md  the privacy-utility table (exp/health_eval/summary.*) at the end of this job
+#     summary.csv/md, privacy_utility.csv/md, report.html   the tables of health/eval/tables.py at the end
 #     tables/         the per-evaluator result CSVs (exp/health_eval/<evaluator>/<dataset>/...)
 # results/health_eval/latest points to the newest run. exp/health_eval/ stays the working dir and cache:
 # a job with only some STEPS still summarizes older results of the other steps (see run_info.txt).
@@ -39,7 +39,7 @@ record() {
   } >> "$RUN/run_info.txt"
   [ -f exp/health_eval/summary.csv ] && cp exp/health_eval/summary.csv "$RUN/"
   [ -f exp/health_eval/summary.md ] && cp exp/health_eval/summary.md "$RUN/"
-  for f in privacy_utility.csv privacy_utility.md; do
+  for f in privacy_utility.csv privacy_utility.md report.html; do
     [ -f "exp/health_eval/$f" ] && cp "exp/health_eval/$f" "$RUN/"; done
   ( cd exp/health_eval 2>/dev/null && find checks asv diagnosis markers wer vowel -mindepth 2 -maxdepth 2 \
       \( -name summary.csv -o -name problems.csv -o -name results.csv -o -name agreement.csv \
@@ -82,25 +82,6 @@ EOF
 
 cat "$RUN/run_info.txt"
 nvidia-smi --query-gpu=name,memory.total --format=csv 2>/dev/null || echo "(no GPU)"
-
-# Stale-code guard: the md5 list above only records what ran. Ship health/eval/CODE_MD5 with every update
-# (laptop, repo root, after converting to LF: md5sum health/eval/*.py health/eval/*.sh > health/eval/CODE_MD5);
-# the job stops when the evaluator files here differ from it (STALE_OK=1 to run anyway).
-if [ -f health/eval/CODE_MD5 ]; then
-  if ! md5sum -c --quiet health/eval/CODE_MD5 >> "$RUN/run_info.txt" 2>&1; then
-    echo "evaluator code differs from health/eval/CODE_MD5 (stale or partly applied update), see $RUN/run_info.txt"
-    echo "code_check:  MISMATCH" >> "$RUN/run_info.txt"
-    [ -n "${STALE_OK:-}" ] || exit 1
-  else
-    echo "code_check:  OK (matches health/eval/CODE_MD5)" >> "$RUN/run_info.txt"
-  fi
-elif git rev-parse --git-dir >/dev/null 2>&1; then
-  # git checkout (the normal case): the commit and dirty state in run_info.txt identify the code
-  echo "code_check:  git $(git rev-parse --short HEAD 2>/dev/null) (run 'git pull' on the login node first)" >> "$RUN/run_info.txt"
-else
-  echo "WARNING: no health/eval/CODE_MD5, cannot tell whether this evaluator code is the current version"
-  echo "code_check:  no CODE_MD5" >> "$RUN/run_info.txt"
-fi
 
 # Automatic requeue at the time limit. Slurm sends USR1 to this script 15 min before the limit
 # (--signal=B:USR1@900): the script requeues the job under the same job id, so jobs that depend on it

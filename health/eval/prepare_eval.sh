@@ -1,7 +1,8 @@
 #!/bin/bash
 # One-time preparation for the health evaluation, on the LOGIN node, from the repo root:
-#     bash health/eval/prepare_eval.sh              # dirs + eval packages + plan of what will be evaluated
+#     bash health/eval/prepare_eval.sh              # dirs + eval packages + model check + plan of what will be evaluated
 #     SKIP_DEPS=1 bash health/eval/prepare_eval.sh  # only re-check (no pip)
+# On the login node: compute nodes have no internet for pip.
 # Creates
 #     health/logs/             Slurm writes health/logs/health_eval-<job>.out here (sbatch fails silently without it)
 #     results/health_eval/     one folder per evaluation job, written by health/eval/eval.sbatch
@@ -15,16 +16,25 @@ source health/setup/cache_env.sh
 mkdir -p health/logs results/health_eval exp/health_eval
 echo "dirs ok: health/logs results/health_eval exp/health_eval"
 
-if [ -z "$SKIP_DEPS" ]; then
-  echo; echo "== eval packages"
-  bash health/eval/install_eval_deps.sh
-else
-  python -c "import parselmouth, opensmile" 2>/dev/null && echo "parselmouth + opensmile importable" \
-    || echo "MISSING parselmouth/opensmile: run without SKIP_DEPS"
-fi
+echo; echo "== eval packages (health/requirements.txt, on top of the VPC environment)"
+[ -n "$SKIP_DEPS" ] || pip install -r health/requirements.txt
+python - <<'EOF' || echo "MISSING parselmouth/opensmile: run without SKIP_DEPS"
+import parselmouth, opensmile
+print("parselmouth", parselmouth.__version__, "(Praat", parselmouth.PRAAT_VERSION + ")")
+s = opensmile.Smile(feature_set=opensmile.FeatureSet.eGeMAPSv02, feature_level=opensmile.FeatureLevel.Functionals)
+print("opensmile ok:", len(s.feature_names), "eGeMAPS features")
+EOF
+
+echo; echo "== models used by the evaluators"
+for f in exp/asv_ssl/embedding_model.ckpt exp/asv_ssl/WavLM-Large.pt; do
+  [ -s "$f" ] && echo "ok       $f" || echo "MISSING  $f   (bash health/setup/download_models.sh)"
+done
+w=$(ls -d exp/sttts_multi_models/whisper-large-v3/models--openai--whisper-large-v3/snapshots/*/ 2>/dev/null | head -1)
+if [ -n "$w" ]; then echo "ok       Whisper: $w"
+else echo "MISSING  local whisper-large-v3 (installed with BM2/BM3, else eval_wer.py tries the HF hub id)"; fi
 
 echo; echo "== what run_eval.sh will evaluate"
-python - <<'EOF'
+python - <<'EOF' || true   # no data yet: nothing to plan
 import sys
 sys.path.insert(0, "health/eval")
 from common import DATA, discover_systems, read_kaldi

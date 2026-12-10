@@ -4,7 +4,9 @@
 Speaker-level: each speaker's WavLM-Large features (exp/health_eval/features/<dir>/wavlm_WavLM-Large.npz,
 mean of layers 1..24, as eval_diagnosis.py --wavlm_layer avg) are averaged over the speaker's utterances.
 Speakers are split into folds (5-fold stratified, or leave-one-speaker-out below 40 speakers), repeated over
---seeds; the folds are drawn once from the original speakers and reused for every system.
+--seeds. The folds depend only on the seed and the speakers, so every system that covers the same speakers
+is scored on the same folds. Cached features whose audio changed since they were computed (common.stale_cached)
+are left out: rerun eval_diagnosis.py to refresh them.
     sex   logistic regression (balanced): balanced accuracy and AUC (sex from data/<ds>/spk2gender)
     age   ridge regression: MAE in years, Pearson r, and MAE of predicting the training mean (chance)
           (age from labels.csv, Saarbruecken only)
@@ -24,19 +26,23 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import DATA, EXP, load_labels, spk2gender, write_csv  # noqa: E402
+from common import DATA, EXP, DataDir, load_labels, spk2gender, stale_cached, write_csv  # noqa: E402
 
 FEAT = "wavlm_WavLM-Large.npz"
 
 
 def speaker_feats(dirname, utt2spk):
+    """Speaker-mean WavLM features of data/<dirname>/ from the eval_diagnosis.py cache, None if not cached."""
     p = EXP / "features" / dirname / FEAT
-    if not p.exists():
+    if not p.exists() or not (DATA / dirname / "wav.scp").exists():
         return None
-    z = np.load(p, allow_pickle=True)
+    z = np.load(p, allow_pickle=False)
     utts, X = [str(u) for u in z["utts"]], z["X"][:, 1:].mean(1).astype("float64")
+    stale = stale_cached(DataDir(DATA / dirname, dirname), p, utts)
+    if stale:
+        print(f"{dirname}: {len(stale)} cached rows are from older audio, left out (rerun eval_diagnosis.py)")
     df = pd.DataFrame(X, index=utts)
-    df = df[df.index.isin(utt2spk.keys())]
+    df = df[df.index.isin(utt2spk.keys()) & ~df.index.isin(stale)]
     return df.groupby(df.index.map(utt2spk)).mean()
 
 
@@ -140,6 +146,8 @@ def main():
         if not (DATA / ds).exists():
             print(f"{ds}: data/{ds} missing, skipped"); continue
         rows += run(ds, args)
+    if not rows:
+        sys.exit("no dataset has cached WavLM features yet (run eval_diagnosis.py first)")
     out = EXP / "demographics"
     df = pd.DataFrame(rows)
     write_csv(df, out / "demographics.csv")

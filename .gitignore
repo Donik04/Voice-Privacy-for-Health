@@ -236,7 +236,6 @@ health/logs/
 health/diagnostics/
 health/data/manifests/*.csv
 health/data/manifests/*.txt
-health/eval/CODE_MD5
 configs/health/
 results/
 report.html
@@ -247,3 +246,7 @@ summary.md
 /markers/
 /wer/
 /evaluation-results/
+# paths of the layout before 2026-12-10, still present in older checkouts (corpus manifests hold labels)
+health/manifests/
+health/.push_backup/
+health/eval/CODE_MD5

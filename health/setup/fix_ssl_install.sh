@@ -8,7 +8,7 @@
 # So: build the wheel with `python -m build --no-isolation` (no metadata hand-over), then pip-install
 # that wheel. Fallback if that also fails: compile in place and put the source folder on the path.
 # Run on the LOGIN node from the repo root (needs PyPI for fairseq's small dependencies;
-# source health/setup/offline/proxy_env.sh first if PyPI is blocked):
+# source health/cluster/offline/proxy_env.sh first if PyPI is blocked):
 #     bash health/setup/fix_ssl_install.sh
 set -e
 cd "$(dirname "$0")/../.."
@@ -64,5 +64,5 @@ torch_after=$(python -c "import torch; print(torch.__version__)")
 [ "$torch_before" = "$torch_after" ] || echo "WARNING: torch changed from $torch_before to $torch_after"
 touch .done-ssl-requirements      # tells ssl/install.sh the libraries are in place
 [ -d exp/ssl_models ] && echo "models: exp/ssl_models present ($(du -sh exp/ssl_models | cut -f1))" \
-  || echo "WARNING: exp/ssl_models missing: re-run health/setup/offline/apply_offline_bundle.sh offline"
+  || echo "WARNING: exp/ssl_models missing: re-run health/cluster/offline/apply_offline_bundle.sh offline"
 echo "OK: BM1 libraries installed. Next: bash health/setup/warmup.sh torgo_sentence BM1"

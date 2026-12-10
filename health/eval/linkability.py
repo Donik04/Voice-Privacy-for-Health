@@ -3,7 +3,7 @@
 
 Reads exp/health_eval/asv/_linkability/<run>/scores/<system>_<scenario>.csv, written by
     eval_asv.py ... --save_scores --utt_list <all utts> --tag linkall
-(health/eval/linkability.sbatch moves those run dirs under _linkability/ so summarize.py does not list them
+(health/eval/linkability.sbatch moves those run dirs under _linkability/ so tables.py does not list them
 as datasets). Writes exp/health_eval/asv/_linkability/linkability.{csv,md}.
 
     min Cllr   Cllr after the optimal monotone (PAV) calibration of the scores, in bits; 1 = scores carry no
@@ -49,6 +49,8 @@ def min_cllr(pos, neg):
 
 def dsys(pos, neg, omega=1.0, n_bins=100):
     lo, hi = min(pos.min(), neg.min()), max(pos.max(), neg.max())
+    if hi <= lo:  # every score equal: mated and non-mated cannot be told apart
+        return 0.0
     edges = np.linspace(lo, hi, n_bins + 1)
     w = edges[1] - edges[0]
     y1 = np.histogram(pos, bins=edges, density=True)[0]

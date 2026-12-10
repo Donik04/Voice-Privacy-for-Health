@@ -15,6 +15,7 @@
 #   JOBS           CPU workers for Praat / openSMILE (default: nproc)
 #   CHECK_FAIL_OK=1  continue even when the output checks FAIL
 #   DIAG_ARGS / ASV_ARGS / WER_ARGS / MARKER_ARGS / VOWEL_ARGS   extra arguments for one evaluator
+#                  (torgo_* datasets get DIAG_ARGS="--folds 0", leave-one-speaker-out, unless DIAG_ARGS sets --folds)
 #   ASV_CONCAT=1   also run the ASV with concatenated enrollment (eval_asv.py --enroll_mode concat), for
 #                  corpora of short items where asv_sanity.py says the mean enrollment is too weak
 #   UTT_LIST       restrict every evaluator to the utterance ids in these files (space-separated), e.g. the
@@ -79,7 +80,12 @@ if has wer; then
 fi
 if has diagnosis; then
   step "2 diagnosis classifier"
-  python health/eval/eval_diagnosis.py "${datasets[@]}" "${sys_args[@]}" "${sub_args[@]}" $DIAG_ARGS
+  # TORGO has 15 speakers: leave-one-speaker-out folds unless DIAG_ARGS chooses the folds
+  for d in "${datasets[@]}"; do
+    diag=$DIAG_ARGS
+    [[ $d == torgo_* && " $diag " != *" --folds"* ]] && diag="$diag --folds 0"
+    python health/eval/eval_diagnosis.py "$d" "${sys_args[@]}" "${sub_args[@]}" $diag
+  done
 fi
 if has vowel; then
   step "6 sustained-vowel identity"
@@ -105,10 +111,6 @@ if has asv; then
 fi
 if has summary; then
   step "summary"
-  python health/eval/summarize.py
-  # a failed run must not leave an older table behind for eval.sbatch to archive under this job
-  rm -f exp/health_eval/privacy_utility.csv exp/health_eval/privacy_utility.md
-  python health/eval/privacy_utility.py || echo "privacy_utility.md not written (see error above)"
-  python health/eval/report.py || echo "report.html not written (see error above)"
+  python health/eval/tables.py
 fi
-echo; echo "results: exp/health_eval/   (summary.csv/md; privacy_utility.csv/md = privacy vs health AUROC with CIs)"
+echo; echo "results: exp/health_eval/   (summary.csv/md, privacy_utility.csv/md = privacy vs health AUROC with CIs, report.html)"

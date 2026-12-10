@@ -8,12 +8,15 @@ repository root after `./00_install.sh` and `source env.sh`.
 
 | Folder | Role | Main entry points |
 |---|---|---|
-| `setup/` | install the anonymization pipelines and models, keep caches in the repo, check the installs | `install_all_anonymizers.sh`, `cache_env.sh` (sourced by every job), `check_installs.sh`, `verify_models.sh`, `warmup.sh` |
-| `setup/offline/` | clusters without internet: bundles built on a laptop and unpacked on the cluster, laptop proxy | `build_offline_bundle.sh` + `apply_offline_bundle.sh`, `build_hf_bundle.sh` + `apply_hf_bundle.sh`, `build_knnvc_bundle.sh`, `laptop_proxy.py` + `proxy_env.sh`, `upload_corpora.sh` |
+| `setup/` | install the anonymization pipelines and models, download the ASV model, keep caches in the repo, check the installs | `install_all_anonymizers.sh`, `download_models.sh`, `cache_env.sh` (sourced by every job), `check_installs.sh`, `verify_models.sh`, `warmup.sh` |
 | `data/` | corpus download, one manifest builder per corpus, 16 kHz data dirs, analysis columns and subsets, raw-corpus diagnostics | `download/*.sh`, `manifests/make_manifest_*.py`, `prepare_corpus.py`, `annotate_labels.py`, `diagnose_corpora.py` |
-| `anonymize/` | one config per (system, dataset), Slurm submission, kNN-VC setup | `run_all.sh`, `make_configs.py`, `submit_all.sh`, `anon.sbatch`, `anon_multi.sbatch`, `knnvc/` |
-| `eval/` | the evaluators, the summary tables and the supplementary attacks | `run_eval.sh`, `eval.sbatch`, `eval_*.py`, `summarize.py`, `privacy_utility.py` |
-| `tools/` | Slurm helpers, status reports, cluster code sync | `submit_gpu.sh`, `status.sh`, `jobs.sh`, `inventory.sh`, `cluster_pull.sh`, `verify_code.sh` |
+| `anonymize/` | one config per (system, dataset), Slurm submission, kNN-VC setup | `run_all.sh`, `make_configs.py`, `submit_all.sh`, `anon.sbatch` (one or more configs in one job), `knnvc/` |
+| `eval/` | the evaluators, the result tables and the supplementary attacks | `prepare_eval.sh`, `run_eval.sh`, `eval.sbatch`, `eval_*.py`, `tables.py` |
+| `cluster/` | DKU cluster helpers: 1-GPU job submission, status reports, code sync | `submit_gpu.sh`, `status.sh`, `jobs.sh`, `inventory.sh`, `cluster_pull.sh`, `verify_code.sh` |
+| `cluster/offline/` | clusters without internet: bundles built on a laptop and unpacked on the cluster, laptop proxy | `build_offline_bundle.sh` + `apply_offline_bundle.sh`, `build_hf_bundle.sh` + `apply_hf_bundle.sh`, `build_knnvc_bundle.sh`, `laptop_proxy.py` + `proxy_env.sh`, `upload_corpora.sh` |
+
+`setup/`, `data/`, `anonymize/` and `eval/` are the portable pipeline. `cluster/` holds what is specific to
+the DKU cluster (its course partition, its offline compute nodes and its code sync).
 
 Every shell script explains its use and its environment variables in its header comment, and every Python
 script prints its options with `--help`.
@@ -29,7 +32,7 @@ script prints its options with `--help`.
 | 3b. Analysis columns + subsets | login node | `python health/data/annotate_labels.py saarb_phrase torgo_sentence`: adds `unit`, `in_analysis`, `exclude_reason` (+ Saarbrücken `adult`, `matched`, TORGO `item_kind`, `prompt_key`, `prompt_shared`) to `data/<ds>/labels.csv` and writes `data/<ds>/subsets/*.txt`. It never changes ids or audio and is safe to rerun, also on dirs that already have anonymized outputs |
 | 4. Configs | login node | `python health/anonymize/make_configs.py torgo_sentence saarb_phrase` |
 | 5. Pre-fetch lazy models (only if compute nodes lack internet) | login node | `bash health/setup/warmup.sh torgo_sentence` |
-| 6. Submit | login node | `bash health/anonymize/submit_all.sh` (course_stats402 + qos_course_stats402 by default), or without Slurm `python run_anonymization.py --config configs/health/<system>__<dataset>.yaml` |
+| 6. Submit | login node | `bash health/anonymize/submit_all.sh`: every GPU config in one 1-GPU job and the McAdams configs in one CPU job (course_stats402 + qos_course_stats402 by default), or without Slurm `python run_anonymization.py --config configs/health/<system>__<dataset>.yaml` |
 
 `bash health/anonymize/run_all.sh` runs steps 1 to 6 in one go and skips the steps that are already done.
 
@@ -59,7 +62,7 @@ Not VPC baselines (pipeline `knnvc`, templates in `health/anonymize/configs/`):
 
 Both rescale each output to the RMS of its input (`loudness: source`), so loudness differences between
 groups (hypophonia) are not removed by post-processing, `loudness: -16` gives the kNN-VC demo's LUFS norm.
-Install on the cluster (no pip installs): laptop `bash health/setup/offline/build_knnvc_bundle.sh`, upload
+Install on the cluster (no pip installs): laptop `bash health/cluster/offline/build_knnvc_bundle.sh`, upload
 `uploads/offline_knnvc`, then `bash health/anonymize/knnvc/apply_knnvc_bundle.sh offline_knnvc` (code to
 `third_party/knn-vc`, checkpoints to `exp/knnvc_models`, target pool to `exp/knnvc_targets/pool.csv`).
 `run_all.sh` adds both systems once that is done.
@@ -68,9 +71,10 @@ Install on the cluster (no pip installs): laptop `bash health/setup/offline/buil
 
 | Step | Where | Command |
 |---|---|---|
-| 1. Dirs + extra packages (parselmouth, openSMILE) + plan | login node, once | `bash health/eval/prepare_eval.sh` |
-| 2. All evaluators, all datasets | GPU job | `sbatch -p course_stats402 --qos=qos_course_stats402 --gres=gpu:1 health/eval/eval.sbatch` |
-| 3. Results of that job | | `results/health_eval/<date>_<job>/` (`latest` = newest): `summary.md`, `run_info.txt`, `run.log`, `tables/` |
+| 0. ASV model | login node, once | `bash health/setup/download_models.sh` |
+| 1. Dirs + extra packages (parselmouth, openSMILE) + model check + plan | login node, once | `bash health/eval/prepare_eval.sh` |
+| 2. All evaluators, all datasets | GPU job | `bash health/cluster/submit_gpu.sh health/eval/eval.sbatch` |
+| 3. Results of that job | | `results/health_eval/<date>_<job>/` (`latest` = newest): `summary.md`, `privacy_utility.md`, `report.html`, `run_info.txt`, `run.log`, `tables/` |
 | (or) quick output check only | login node | `python health/eval/check_outputs.py torgo_sentence` |
 
 `run_eval.sh` runs, in this order (WER before diagnosis, because the transcript attacker reads its transcripts) (each script also runs on its own, `--help` lists the options):
@@ -84,7 +88,7 @@ Install on the cluster (no pip installs): laptop `bash health/setup/offline/buil
 | 6 | `eval_vowel.py` | Sustained vowels only (no WER possible): vowel-identity classifier on raw formants, session-normalized formants and WavLM, orig / mismatched / matched accuracy with speaker-bootstrap CIs | `vowel/<ds>/summary.csv, predictions.csv` |
 | 1 | `eval_asv.py` | VPC ASV model (ECAPA + WavLM, `exp/asv_ssl`), per-corpus trial lists, EER for OO / OA / AA, overall and per group, `--enroll_mode concat` enrolls on the speaker's audio joined into one signal (`ASV_CONCAT=1` in `run_eval.sh`) | `asv/<ds>[__concat]/results.csv, trials` |
 | - | `asv_sanity.py` | Run first (own job, `asv_sanity.sbatch`, not while an eval job runs): id-vector mapping of the embedding cache, OO EER on the VPC LibriSpeech trials, split-half EER, mean vs concat enrollment. Says whether a near-chance OO EER is a bug or the corpus | `asv/_sanity/report.txt, sanity.csv` |
-| - | `summarize.py` | one privacy-utility row per (dataset, system) | `summary.csv, summary.md` |
+| - | `tables.py` | every metric per (dataset, system), the headline privacy vs health-AUROC table with CIs, and one HTML page with every result table | `summary.csv/md, privacy_utility.csv/md, report.html` |
 
 Systems are found automatically as `data/<ds>_*/` dirs sharing utterance ids with `data/<ds>/`.
 ASV trials are built inside each dataset (speakers with >= 2 utterances). `androids_reading` and
@@ -92,7 +96,7 @@ ASV trials are built inside each dataset (speakers with >= 2 utterances). `andro
 `ipvs_phrases` and `ipvs_words` from `ipvs_reading`, `neurovoz_monologue` from `neurovoz_sentences`.
 
 NeuroVoz (restricted Zenodo record 10777657: request access with the DUA, unzip to
-`datasets/corpora/NeuroVoz`, upload with `bash health/setup/offline/upload_corpora.sh NeuroVoz`): datasets
+`datasets/corpora/NeuroVoz`, upload with `bash health/cluster/offline/upload_corpora.sh NeuroVoz`): datasets
 `neurovoz_sentences` (16 listen-and-repeat sentences, Franzreb's NV-S) and `neurovoz_monologue` (FREE, NV-M)
 get every system, `neurovoz_ddk` (PATAKA) and `neurovoz_vowel` the signal-level ones. The manifest builder
 was written from the dataset's paper and code, not from the release itself: it stops with a message when the
@@ -105,7 +109,7 @@ Italian PVS (`run_all.sh` picks it up from `datasets/corpora/Italian-PVS`, or se
 adds the 15 young controls. Three patients recorded in two PD folders are merged into one speaker each, and
 10 patients were recorded at 44.1 kHz (everyone else 16 kHz, column `orig_sr` in `labels.csv`): a channel
 difference the trivial-feature baseline has to rule out.
-Useful variables: `STEPS="checks markers"`, `SYSTEMS="BM1 mcadams"`, `DIAG_ARGS="--folds 0"` (leave-one-speaker-out, for TORGO's 15 speakers).
+Useful variables: `STEPS="checks markers"`, `SYSTEMS="BM1 mcadams"`, `DIAG_ARGS="--folds 5"` (the TORGO datasets get leave-one-speaker-out folds, `--folds 0`, unless `DIAG_ARGS` sets `--folds`).
 The pooled attacker leaves out the McAdams fixed-alpha sweep and any system whose name contains `resynth`, `vocoder` or `control` (`DIAG_ARGS="--pool_exclude REGEX"` or `--pool_systems A B C` to change, `--pool none` to skip). Name the resynthesis control so it matches, e.g. `data/<ds>_resynth/`.
 
 ## Supplementary analyses
@@ -113,7 +117,7 @@ The pooled attacker leaves out the McAdams fixed-alpha sweep and any system whos
 | Script | Measures | Output `exp/health_eval/...` |
 |---|---|---|
 | `demographic_attack.py` | sex (balanced accuracy, AUC) and age (MAE vs. predicting the mean) from speaker-averaged WavLM features, for original, lazy (trained on original) and matched (trained on anonymized) attackers | `demographics/demographics.csv, .md` |
-| `linkability.sbatch` + `linkability.py` | re-scores the ASV trials with `--save_scores` and reports EER, min Cllr and D↔sys (Gomez-Barrero et al. 2017) per system and scenario | `asv/_linkability/linkability.csv, .md` |
+| `linkability.sbatch` + `linkability.py` | re-scores the ASV trials with `--save_scores` and reports EER, min Cllr and D↔sys (Gomez-Barrero et al. 2017) per system and scenario. Refuses to start while an evaluation job is queued or running, because both write the ASV embedding store | `asv/_linkability/linkability.csv, .md` |
 | `status_table.py` | which (dataset, system) pairs each evaluator has finished, with the headline numbers | printed, or `--csv FILE` (+ `.md`) |
 | `pollution_check.py` | read-only check that no original or stale audio slipped into the anonymized inputs or the feature caches | printed report |
 
@@ -121,8 +125,8 @@ The pooled attacker leaves out the McAdams fixed-alpha sweep and any system whos
 
 | Script | Use |
 |---|---|
-| `tools/submit_gpu.sh` | submit one 1-GPU job (`AFTER=<jobid>` chains it behind a running job), e.g. `bash health/tools/submit_gpu.sh health/eval/eval.sbatch` |
-| `tools/status.sh` | which configs are done, running or missing, and which evaluators have results |
-| `tools/jobs.sh` | queued and running jobs with the last lines of their logs (`done` for today's finished jobs) |
-| `tools/inventory.sh` | read-only inventory of jobs, outputs, results, installs and corpora |
-| `tools/cluster_pull.sh`, `tools/verify_code.sh` | update the cluster checkout from GitHub without touching its patched installers, and check that it runs the GitHub code |
+| `cluster/submit_gpu.sh` | submit one 1-GPU job (`AFTER=<jobid>` chains it behind a running job), e.g. `bash health/cluster/submit_gpu.sh health/eval/eval.sbatch` |
+| `cluster/status.sh` | which configs are done, running or missing, and which evaluators have results |
+| `cluster/jobs.sh` | queued and running jobs with the last lines of their logs (`done` for today's finished jobs) |
+| `cluster/inventory.sh` | read-only inventory of jobs, outputs, results, installs and corpora |
+| `cluster/cluster_pull.sh`, `cluster/verify_code.sh` | update the cluster checkout from GitHub without touching its patched installers (an update that moves or deletes files waits for an empty Slurm queue), and check that it runs the GitHub code |

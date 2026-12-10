@@ -5,7 +5,7 @@ evaluator hasn't written a result for it yet, or n/a if it doesn't apply.
     python health/eval/status_table.py                 # print to stdout
     python health/eval/status_table.py --csv status.csv   # also write status.csv (+ status.md)
 
-Columns (headline metric per evaluator; summary.csv/summarize.py has every metric, this is just the
+Columns (headline metric per evaluator; summary.csv (tables.py) has every metric, this is just the
 fast overview of what's finished):
     checks        check_outputs.py status (OK / WARN / FAIL)
     wer           eval_wer.py WER%, ref_type=prompt, group=all (n/a for sustained-vowel / DDK datasets,

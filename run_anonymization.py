@@ -35,7 +35,7 @@ if not hasattr(torchaudio, 'list_audio_backends'):
         return ['soundfile', 'sox', 'ffmpeg']
     torchaudio.list_audio_backends = list_audio_backends
 
-# Offline cluster: torch.hub repos are pre-placed in <repo>/.cache/torch/hub (health/setup/offline/apply_offline_bundle.sh).
+# Offline cluster: torch.hub repos are pre-placed in <repo>/.cache/torch/hub (health/cluster/offline/apply_offline_bundle.sh).
 # Default TORCH_HOME there when the caller did not set it (health/setup/cache_env.sh does), and load hub repos
 # that exist in that cache from disk (source='local'), so torch.hub never needs to contact github.com.
 _repo_torch_home = Path(__file__).resolve().parent / '.cache' / 'torch'

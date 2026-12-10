@@ -126,7 +126,7 @@ class Embedder:
         for f in ("embedding_model.ckpt", "WavLM-Large.pt"):
             if not (model_dir / f).exists():
                 raise SystemExit(f"{model_dir / f} not found: download the VPC ASV model "
-                                 "(01_download_data_model_track2.sh, model=asv_ssl)")
+                                 "(bash health/setup/download_models.sh)")
         log(f"ASV model: {model_dir} on {device}")
         self.device = device
         self.ex = SpeakerExtraction(results_dir=EXP / "asv" / "_emb", devices=[device],

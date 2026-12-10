@@ -1,6 +1,6 @@
 #!/bin/bash
 # Run on the CLUSTER from the repo root, after uploading the folder made by
-# health/setup/offline/build_knnvc_bundle.sh on the laptop. Installs kNN-VC (code + WavLM-Large + prematched
+# health/cluster/offline/build_knnvc_bundle.sh on the laptop. Installs kNN-VC (code + WavLM-Large + prematched
 # HiFi-GAN) for the knnvc and resynth systems, unpacks the LibriSpeech dev-clean target speakers and
 # builds the target pool. No pip installs: kNN-VC only needs torch, torchaudio, numpy (already in venv).
 # Safe to rerun.
